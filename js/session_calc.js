@@ -1,0 +1,730 @@
+/* ============================================================
+   수업 차시 자동 계산 — 분기 공통 기간·휴강일 + 반별 요일·차시 구성
+   → 가로 차시표(차시 + MM/DD [+ 보강]) + 월별 요약 + 엑셀 다운로드
+   ============================================================ */
+
+const SessionCalc = (function () {
+  const $ = id => document.getElementById(id);
+  const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+
+  let view = 'calc';     // calc | calendar
+  let cls = null;        // 선택한 과정(반) 이름
+  let lastAt = 0;        // 마지막으로 [차시 자동 계산하기]를 누른 시각
+
+  /* ------------------------------------------------------------
+     반 · 설정
+     ------------------------------------------------------------ */
+  function termClasses() { return Store.classes(); }
+
+  function currentClass() {
+    const list = termClasses();
+    if (!list.length) return null;
+    let c = list.find(x => x.name === cls);
+    if (!c) { c = list[0]; cls = c.name; }
+    return c;
+  }
+
+  /* 과정에 적힌 요일(예: '월·수' / '월 13:30-14:30 · 수 14:20-15:20') → [1,3] */
+  function dowsFromDays(c) {
+    return (Store.classDays(c) || []).map(d => DOW.indexOf(d)).filter(i => i > 0);
+  }
+
+  function defaultClass(c) {
+    const dows = dowsFromDays(c);
+    return { dows: dows.length ? dows : [5], perDay: 1, goal: 24, makeups: [], ov: {}, ovBase: '', calcAt: 0 };
+  }
+
+  function payload() { return Store.calcOf(); }
+
+  function settingsOf(c) {
+    const p = payload();
+    if (!c) return defaultClass(null);
+    let s = p.classes[c.name];
+    if (!s || typeof s !== 'object') s = p.classes[c.name] = defaultClass(c);
+    if (!Array.isArray(s.dows) || !s.dows.length) s.dows = defaultClass(c).dows;
+    s.dows = s.dows.map(Number).filter(n => n >= 1 && n <= 6);
+    if (!s.dows.length) s.dows = defaultClass(c).dows;
+    s.perDay = Number(s.perDay) === 2 ? 2 : 1;
+    s.goal = Math.min(99, Math.max(1, Number(s.goal) || 24));
+    if (!Array.isArray(s.makeups)) s.makeups = [];
+    if (!s.ov || typeof s.ov !== 'object') s.ov = {};
+    return s;
+  }
+
+  /* ------------------------------------------------------------
+     계산
+     ------------------------------------------------------------ */
+  function signature(p, s) {
+    return [
+      p.start || '', p.end || '',
+      (s.dows || []).slice().sort((a, b) => a - b).join('-'),
+      s.perDay,
+      (p.offs || []).map(o => o.date).slice().sort().join(','),
+      (s.makeups || []).map(m => m.date).slice().sort().join(',')
+    ].join('|');
+  }
+
+  function build(p, s) {
+    const out = {
+      ok: false, sessions: [], regularDays: 0, dowHits: 0, offHits: 0,
+      makeupDays: 0, outside: 0, sig: ''
+    };
+    if (!p.start || !p.end || p.end < p.start) return out;
+    out.ok = true;
+
+    const offSet = new Set((p.offs || []).map(o => o.date).filter(Boolean));
+    const dowSet = new Set(s.dows);
+    const days = [];
+    let guard = 0;
+    for (let d = p.start; d <= p.end && guard < 1100; d = D.addDays(d, 1), guard++) {
+      if (!dowSet.has(D.dow(d))) continue;
+      out.dowHits++;
+      if (offSet.has(d)) { out.offHits++; continue; }
+      days.push({ date: d, makeup: false });
+    }
+
+    const mks = [];
+    (s.makeups || []).forEach(m => {
+      if (!m.date) return;
+      if (m.date < p.start || m.date > p.end) { out.outside++; return; }
+      if (offSet.has(m.date)) { out.outside++; return; }
+      mks.push({ date: m.date, makeup: true });
+    });
+    mks.sort((a, b) => a.date.localeCompare(b.date));
+
+    out.regularDays = days.length;
+    out.makeupDays = mks.length;
+
+    const all = days.concat(mks).sort((a, b) =>
+      a.date.localeCompare(b.date) || (a.makeup === b.makeup ? 0 : a.makeup ? 1 : -1));
+
+    const base = [];
+    all.forEach(it => {
+      for (let i = 0; i < s.perDay; i++) base.push({ no: base.length + 1, date: it.date, makeup: it.makeup });
+    });
+
+    /* 칸에서 직접 바꾼 날짜(개별 수정) — 계산 조건이 그대로일 때만 얹는다 */
+    out.sig = signature(p, s);
+    const ov = (s.ovBase === out.sig && s.ov) ? s.ov : {};
+    out.sessions = base.map(x => {
+      const o = ov[x.no];
+      if (!o) return { no: x.no, date: x.date, makeup: x.makeup, edited: false };
+      return {
+        no: x.no,
+        date: o.date || x.date,
+        makeup: o.makeup === undefined ? x.makeup : !!o.makeup,
+        edited: true
+      };
+    });
+    return out;
+  }
+
+  function statOf(s, built) {
+    const total = built.sessions.length;
+    const mk = built.sessions.filter(x => x.makeup).length;
+    return { goal: s.goal, total, mk, reg: total - mk, diff: total - s.goal, edited: built.sessions.filter(x => x.edited).length };
+  }
+
+  function monthsOf(sessions) {
+    const list = [];
+    sessions.forEach(x => {
+      const key = (x.date || '').slice(0, 7);
+      let m = list.find(z => z.key === key);
+      if (!m) { m = { key, label: `${Number(key.slice(5, 7))}월`, n: 0, reg: 0, mk: 0 }; list.push(m); }
+      m.n++;
+      if (x.makeup) m.mk++; else m.reg++;
+    });
+    return list.sort((a, b) => a.key.localeCompare(b.key));
+  }
+
+  /* ------------------------------------------------------------
+     화면 — 조건
+     ------------------------------------------------------------ */
+  function setVal(el, v) {
+    if (!el) return;
+    if (document.activeElement === el) return;
+    if (el.value !== v) el.value = v;
+  }
+
+  /* 같은 내용이면 DOM을 다시 그리지 않는다 → 입력 중 포커스·누른 버튼이 사라지지 않는다 */
+  function setHtml(el, html) {
+    if (!el) return false;
+    if (el.dataset.sig === html) return false;
+    el.innerHTML = html;
+    el.dataset.sig = html;
+    return true;
+  }
+
+  function paintControls(c, p, s) {
+    setVal($('calcStart'), p.start || '');
+    setVal($('calcEnd'), p.end || '');
+    $('calcStartDow').textContent = p.start ? `(${D.dowName(p.start)})` : '';
+    $('calcEndDow').textContent = p.end ? `(${D.dowName(p.end)})` : '';
+
+    const sel = $('calcClass');
+    const html = termClasses().map(x =>
+      `<option value="${esc(x.name)}">${esc(x.name)} · ${esc(Store.classTimeText(x))}</option>`
+    ).join('');
+    if (sel.dataset.sig !== html) { sel.innerHTML = html; sel.dataset.sig = html; }
+    sel.value = c.name;
+
+    document.querySelectorAll('#calcDows .scdow').forEach(b =>
+      b.classList.toggle('is-on', s.dows.includes(Number(b.dataset.dow))));
+    document.querySelectorAll('#calcPerDay button').forEach(b =>
+      b.classList.toggle('is-active', Number(b.dataset.perday) === s.perDay));
+    setVal($('calcGoal'), String(s.goal));
+
+    /* 요일별 수업 시간 — 과정 관리에서 정한 시간을 그대로 보여 준다 */
+    const times = $('calcTimes');
+    if (times) {
+      setHtml(times, s.dows.map(d => {
+        const t = Store.classTimeFor(c, DOW[d]);
+        const on = (Store.classDays(c) || []).includes(DOW[d]);
+        return `<span class="scdowtime ${on ? '' : 'scdowtime--off'}"><b>${DOW[d]}</b> ${esc(t.s)}–${esc(t.e)}</span>`;
+      }).join(''));
+    }
+  }
+
+  function paintChips(p, s) {
+    const offs = $('calcOffs');
+    setHtml(offs, (p.offs || []).map(o =>
+      `<span class="scchip scchip--off">${esc(D.md2(o.date))}${o.label ? ` <b>${esc(o.label)}</b>` : ''}<i role="button" tabindex="0" data-off-del="${esc(o.id)}" title="삭제">×</i></span>`
+    ).join('') + '<button type="button" class="scchip-add" id="btnAddOff">+ 휴강일 추가</button>');
+
+    const mks = $('calcMakeups');
+    setHtml(mks, (s.makeups || []).map(m =>
+      `<span class="scchip scchip--makeup">${esc(D.md2(m.date))} (${esc(D.dowName(m.date))}) <b>${s.perDay}차시</b><i role="button" tabindex="0" data-mk-del="${esc(m.id)}" title="삭제">×</i></span>`
+    ).join('') + '<button type="button" class="scchip-add scchip-add--makeup" id="btnAddMakeup">+ 보강일 추가</button>');
+  }
+
+  function paintNote(c, p, s, built) {
+    const box = $('calcNote');
+    if (!built.ok) {
+      setHtml(box, `<svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.6"/><path d="M7.8 7h8.4M8.2 11h2.2M13.6 11h2.2M8.2 15h2.2M13.6 15h2.2"/></svg>
+        <span>수업 <b>시작일</b>과 <b>종료일</b>을 먼저 넣어 주세요. 홈에 등록한 교육기간을 그대로 가져올 수도 있어요.</span>`);
+      return;
+    }
+    const st = statOf(s, built);
+    const dowText = s.dows.map(d => DOW[d]).join('·');
+    const bits = [];
+    bits.push(`기간 안의 <b>${dowText}요일 ${built.dowHits}일</b>`);
+    if (built.offHits) bits.push(`− 휴강 <b>${built.offHits}일</b>`);
+    bits.push(`= 수업 <b>${built.regularDays}일</b> × 1일 ${s.perDay}차시 → <b class="c-indigo">정규 ${st.reg}차시</b>`);
+    if (built.makeupDays) bits.push(`+ 보강 <b class="c-coral">${built.makeupDays}일(${st.mk}차시)</b>`);
+
+    let tail = '';
+    if (st.diff < 0) tail = `목표 ${st.goal}차시까지 <b class="c-coral">${-st.diff}차시 부족</b> → 보강일을 추가해 채울 수 있어요`;
+    else if (st.diff > 0) tail = `목표보다 <b class="c-coral">${st.diff}차시 많음</b>`;
+    else tail = `목표 ${st.goal}차시와 정확히 맞습니다`;
+    if (built.outside) tail += ` · 기간 밖 보강일 ${built.outside}개는 빠졌습니다`;
+
+    const ok = st.diff === 0
+      ? `<span class="scnote__ok scnote__ok--ok"><svg class="ic ic--sm" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>계산 완료 · ${st.total} / ${st.goal}차시</span>`
+      : st.diff < 0
+        ? `<span class="scnote__ok scnote__ok--warn">${st.total} / ${st.goal}차시 · ${-st.diff}부족</span>`
+        : `<span class="scnote__ok scnote__ok--warn">${st.total} / ${st.goal}차시 · +${st.diff}초과</span>`;
+
+    setHtml(box, `<svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.6"/><path d="M7.8 7h8.4M8.2 11h2.2M13.6 11h2.2M8.2 15h2.2M13.6 15h2.2"/></svg>
+      <span>${bits.join(' ')}</span>
+      <span class="scnote__arrow">→</span>
+      <span>${tail}</span>
+      ${ok}`);
+  }
+
+  /* ------------------------------------------------------------
+     화면 — 요약 · 차시표
+     ------------------------------------------------------------ */
+  function paintSummary(s, built) {
+    const box = $('calcSummary');
+    if (!built.ok || !built.sessions.length) {
+      box.innerHTML = '';
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const st = statOf(s, built);
+    const ms = monthsOf(built.sessions);
+    const per = ms.length && st.goal % ms.length === 0 ? st.goal / ms.length : 0;
+
+    const pill = st.diff === 0
+      ? '<span class="scok"><svg class="ic ic--sm" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>목표 충족</span>'
+      : st.diff < 0
+        ? `<span class="scok scok--warn">${-st.diff}차시 부족</span>`
+        : `<span class="scok scok--warn">+${st.diff}차시 초과</span>`;
+
+    setHtml(box, `
+      <div class="scbar__stats">
+        <div class="scstat"><span class="scstat__k">목표</span><b class="scstat__v tnum">${st.goal}</b><span class="scstat__u">차시</span></div>
+        <i class="scvline"></i>
+        <div class="scstat"><span class="scstat__k">정규 배정</span><b class="scstat__v tnum">${st.reg}</b><span class="scstat__u">차시</span></div>
+        <i class="scvline"></i>
+        <div class="scstat"><span class="scstat__k">보강</span><b class="scstat__v scstat__v--coral tnum">+${st.mk}</b><span class="scstat__u">차시</span></div>
+        <i class="scvline"></i>
+        <div class="scstat scstat--sum"><span class="scstat__k">합계</span><b class="scstat__v tnum">${st.total}</b><span class="scstat__u">차시</span>${pill}</div>
+      </div>
+      <div class="scbar__months">
+        <span class="scbar__mlabel">${per ? `1달 <b>${per}차시</b> 기준` : '월별 차시'}</span>
+        ${ms.map(m => {
+          const good = per ? m.n >= per : true;
+          return `<span class="scmo ${good ? 'is-ok' : 'is-low'}">
+            <span class="scmo__m">${m.label}</span>
+            <span class="scmo__v tnum">${m.n}<i>차시</i></span>
+            <span class="scmo__d">정규 ${m.reg}${m.mk ? ` · <em>보강 +${m.mk}</em>` : ''}</span>
+            ${good ? '<svg class="ic ic--sm scmo__ck" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>' : ''}
+          </span>`;
+        }).join('')}
+      </div>`);
+  }
+
+  function paintGrid(c, s, built, p) {
+    const grid = $('calcGrid');
+    const st = statOf(s, built);
+    const at = lastAt || Number(s.calcAt) || 0;
+    const atText = at ? (() => {
+      const d = new Date(at);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return ` · 계산 ${D.md2(D.iso(d))} ${hh}:${mm}`;
+    })() : '';
+
+    const dayText = s.dows.map(d => DOW[d]).join('·');
+    const classDayText = (Store.classDays(c) || []).join('·');
+    const whenText = dayText === classDayText ? Store.classTimeText(c) : `${dayText} · ${Store.classTimeText(c)}`;
+    $('calcSub').textContent = built.ok
+      ? `${c.name} · ${whenText} · 1일 ${s.perDay}차시 · ${s.goal}차시${atText}`
+      : `${c.name} · 기간을 넣어 주세요`;
+
+    if (!built.ok) {
+      setHtml(grid, UI.emptyState('수업 기간을 먼저 넣어 주세요',
+        '분기 공통 시작일·종료일과 수업 요일을 정하면 차시와 날짜가 자동으로 채워집니다.'));
+      $('calcExcluded').textContent = '제외된 날 —';
+      return;
+    }
+
+    if (!built.sessions.length) {
+      setHtml(grid, UI.emptyState('계산된 차시가 없습니다',
+        '수업 요일을 고르고 휴강일을 확인한 뒤 [차시 자동 계산하기]를 눌러 주세요.'));
+      $('calcExcluded').textContent = '제외된 날 —';
+      return;
+    }
+
+    /* 월별로 묶고, 칸은 그 안에서 자동으로 줄바꿈 (데스크톱 8열 / 태블릿 5열 / 폰 3열) */
+    const groups = [];
+    built.sessions.forEach(x => {
+      const key = (x.date || '').slice(0, 7);
+      let g = groups.find(z => z.key === key);
+      if (!g) { g = { key, label: `${Number(key.slice(5, 7))}월`, items: [] }; groups.push(g); }
+      g.items.push(x);
+    });
+    groups.sort((a, b) => a.key.localeCompare(b.key));
+
+    setHtml(grid, groups.map(g => `
+      <div class="scgroup">
+        <div class="scgroup__label"><b>${g.label}</b><span>${g.items.length}차시</span></div>
+        <div class="scgroup__cells">
+          ${g.items.map(x => {
+            const t = Store.classTimeFor(c, x.date);
+            return `<div class="sccell ${x.makeup ? 'sccell--makeup' : ''}" data-cell="${x.no}" role="button" tabindex="0"
+              title="${esc(D.md2(x.date))} (${esc(D.dowName(x.date))}) ${esc(t.s)}–${esc(t.e)} · 눌러서 날짜 수정">
+            <div class="sccell__top">
+              <span class="sccell__no tnum">${x.no}차시</span>
+              ${x.makeup ? '<span class="sccell__tag">보강</span>' : ''}
+            </div>
+            <div class="sccell__date tnum">${esc(D.md2(x.date))}</div>
+            <div class="sccell__time tnum">${esc(t.s)}</div>
+          </div>`;
+          }).join('')}
+        </div>
+      </div>`).join(''));
+
+    const offText = (p.offs || []).length
+      ? (p.offs || []).map(o => `<b>${esc(D.md2(o.date))}</b> ${esc(o.label || '휴강')}`).join(' · ')
+      : '없음';
+    $('calcExcluded').innerHTML = `제외된 날 · ${offText}`;
+  }
+
+  /* ------------------------------------------------------------
+     렌더
+     ------------------------------------------------------------ */
+  function emptyAll() {
+    $('calcClass').innerHTML = '';
+    ['calcGrid', 'calcSummary', 'calcNote', 'calcOffs', 'calcMakeups'].forEach(id => {
+      const el = $(id);
+      if (el) { el.innerHTML = ''; delete el.dataset.sig; }
+    });
+    $('calcGrid').innerHTML = UI.emptyState('과정(반)이 없습니다', '홈의 [과정 관리]에서 이 분기 반을 먼저 만들어 주세요.');
+    $('calcSub').textContent = '과정 없음';
+    $('calcNote').innerHTML = '<span>과정(반)을 먼저 만들어 주세요.</span>';
+    $('calcSummary').hidden = true;
+    $('calcExcluded').textContent = '제외된 날 —';
+  }
+
+  function render() {
+    if (!Store.teacherInfo() || view !== 'calc') return;
+    const grid = $('calcGrid');
+    if (!grid) return;
+
+    /* 지난번에 보던 반을 기억한다 (새로고침 · 다른 기기에서도) */
+    const p = payload();
+    if (!cls && p.lastClass) cls = p.lastClass;
+    const c = currentClass();
+    if (!c) { emptyAll(); return; }
+
+    /* 아직 공통 기간이 없으면 홈의 컴퓨터실 교육기간에서 한 번 가져온다 */
+    if (!p.start || !p.end) {
+      const ev = Store.events().find(e => e.kind === 'term' && e.start_date);
+      if (ev) {
+        p.start = p.start || ev.start_date;
+        p.end = p.end || (ev.end_date || ev.start_date);
+      }
+    }
+    const s = settingsOf(c);
+    const built = build(p, s);
+
+    paintControls(c, p, s);
+    paintChips(p, s);
+    paintNote(c, p, s, built);
+    paintSummary(s, built);
+    paintGrid(c, s, built, p);
+    paintSubnav();
+  }
+
+  function paintSubnav() {
+    document.querySelectorAll('#schedNav .subtab').forEach(b =>
+      b.classList.toggle('is-active', b.dataset.sview === view));
+    $('schedCalc').hidden = view !== 'calc';
+    $('schedCalendar').hidden = view !== 'calendar';
+    const note = $('schedNote');
+    if (note) {
+      note.textContent = view === 'calc'
+        ? '교육기간과 반별 요일만 넣으면 차시·날짜가 자동으로 채워집니다'
+        : '날짜를 누르면 그날 일정이 오른쪽에 열립니다';
+    }
+  }
+
+  function setView(next) {
+    view = next === 'calendar' ? 'calendar' : 'calc';
+    paintSubnav();
+    if (view === 'calc') render();
+    else Schedule.render();
+  }
+  function visible() { return view === 'calc'; }
+
+  /* ------------------------------------------------------------
+     동작 — 설정 저장
+     ------------------------------------------------------------ */
+  function save() { Store.saveCalc(); render(); }
+
+  function run() {
+    const c = currentClass();
+    if (!c) { UI.toast('과정(반)을 먼저 만들어 주세요.', 'warn'); Home.openClassManager(); return; }
+    const p = payload();
+    const s = settingsOf(c);
+    if (!p.start || !p.end) { UI.toast('수업 시작일과 종료일을 먼저 넣어 주세요.', 'warn'); $('calcStart').focus(); return; }
+    if (p.end < p.start) { UI.toast('종료일이 시작일보다 빠릅니다.', 'warn'); return; }
+    if (!s.dows.length) { UI.toast('수업 요일을 하나 이상 골라 주세요.', 'warn'); return; }
+
+    const built = build(p, s);
+    s.calcAt = Date.now();
+    lastAt = s.calcAt;
+    Store.saveCalc();
+    render();
+    const st = statOf(s, built);
+    const tail = st.diff === 0 ? `목표 ${st.goal}차시에 맞췄습니다` : st.diff < 0 ? `${-st.diff}차시 부족` : `목표보다 ${st.diff}차시 많음`;
+    UI.toast(`${c.name} ${st.total}차시 계산 완료 · ${tail}`, st.diff === 0 ? 'ok' : 'warn');
+  }
+
+  async function resetClass() {
+    const c = currentClass();
+    if (!c) return;
+    const yes = await UI.confirm({
+      title: '이 반의 차시 조건 초기화',
+      message: `${c.name}의 수업 요일 · 1일 차시 수 · 목표 · 보강일과 직접 바꾼 날짜를 모두 지우고 기본값으로 돌릴까요?\n공통 기간과 휴강일은 그대로 남습니다.`,
+      okLabel: '초기화', danger: true
+    });
+    if (!yes) return;
+    const p = payload();
+    delete p.classes[c.name];
+    lastAt = 0;
+    Store.saveCalc();
+    render();
+    UI.toast('이 반의 차시 조건을 초기화했습니다.');
+  }
+
+  /* ------------------------------------------------------------
+     동작 — 날짜 추가/삭제 · 칸 수정
+     ------------------------------------------------------------ */
+  function pickBoostrapDate() {
+    const p = payload();
+    if (p.start && p.end) {
+      const today = D.todayISO();
+      if (today >= p.start && today <= p.end) return today;
+      return p.start;
+    }
+    return D.todayISO();
+  }
+
+  function addOff() {
+    const p = payload();
+    const id = 'off-' + uid().slice(0, 8);
+    UI.openModal({
+      title: '휴강일 추가',
+      sub: '모든 반에 함께 적용됩니다',
+      body: `<div class="mform">
+        <div class="mrow">
+          <label class="mfld"><span>날짜</span><input class="field" type="date" id="offDate" value="${esc(pickBoostrapDate())}"></label>
+          <label class="mfld" style="flex:1.4 1 0"><span>이름 (선택)</span><input class="field" type="text" id="offLabel" maxlength="20" placeholder="예: 추석연휴 · 재량휴업"></label>
+        </div>
+        <p class="mhint">이 날은 차시 계산에서 빠지고, 아래 차시표의 &lsquo;제외된 날&rsquo;에 표시됩니다.</p>
+      </div>`,
+      footer: `<span class="spacer"></span><button class="btn btn--ghost" data-close="1">취소</button><button class="btn btn--primary" id="offSave">추가</button>`,
+      onMount(ctl) {
+        ctl.foot.querySelector('#offSave').onclick = () => {
+          const date = ctl.body.querySelector('#offDate').value;
+          const label = ctl.body.querySelector('#offLabel').value.trim();
+          if (!date) { UI.toast('날짜를 선택해 주세요.', 'warn'); return; }
+          if ((p.offs || []).some(o => o.date === date)) {
+            UI.toast('이미 휴강일로 등록된 날짜입니다.', 'warn');
+            return;
+          }
+          p.offs.push({ id, date, label });
+          p.offs.sort((a, b) => a.date.localeCompare(b.date));
+          ctl.close();
+          save();
+          UI.toast(`${D.md2(date)} 를 휴강일로 추가했습니다.`, 'ok');
+        };
+      }
+    });
+  }
+
+  function addMakeup() {
+    const c = currentClass();
+    if (!c) { UI.toast('과정(반)을 먼저 만들어 주세요.', 'warn'); return; }
+    const s = settingsOf(c);
+    const id = 'mk-' + uid().slice(0, 8);
+    UI.openModal({
+      title: '보강일 추가',
+      sub: `${c.name} · 1일 ${s.perDay}차시`,
+      body: `<div class="mform">
+        <label class="mfld"><span>보강 날짜</span><input class="field" type="date" id="mkDate" value="${esc(pickBoostrapDate())}"></label>
+        <p class="mhint">보강일에는 1일 차시 수만큼(${s.perDay}차시) 차시가 붙고, 날짜 순서에 맞춰 정규 차시 사이로 들어갑니다.</p>
+      </div>`,
+      footer: `<span class="spacer"></span><button class="btn btn--ghost" data-close="1">취소</button><button class="btn btn--primary" id="mkSave">추가</button>`,
+      onMount(ctl) {
+        ctl.foot.querySelector('#mkSave').onclick = () => {
+          const date = ctl.body.querySelector('#mkDate').value;
+          if (!date) { UI.toast('날짜를 선택해 주세요.', 'warn'); return; }
+          if (s.makeups.some(m => m.date === date)) { UI.toast('이미 보강일로 등록된 날짜입니다.', 'warn'); return; }
+          s.makeups.push({ id, date });
+          s.makeups.sort((a, b) => a.date.localeCompare(b.date));
+          ctl.close();
+          save();
+          UI.toast(`${D.md2(date)} 보강 ${s.perDay}차시를 추가했습니다.`, 'ok');
+        };
+      }
+    });
+  }
+
+  function openCell(no) {
+    const c = currentClass();
+    if (!c) return;
+    const p = payload();
+    const s = settingsOf(c);
+    const built = build(p, s);
+    const sess = built.sessions.find(x => x.no === Number(no));
+    if (!sess) return;
+
+    UI.openModal({
+      title: `${sess.no}차시 날짜 수정`,
+      sub: `${c.name} · ${Store.termLabel(Store.currentTerm())}`,
+      body: `<div class="mform">
+        <label class="mfld"><span>날짜</span><input class="field" type="date" id="cellDate" value="${esc(sess.date)}"></label>
+        <div class="msection"><span>구분</span>
+          <div class="msectabs" id="cellKind">
+            <button type="button" data-k="reg" class="${sess.makeup ? '' : 'is-active'}">정규 차시</button>
+            <button type="button" data-k="makeup" class="${sess.makeup ? '' : 'is-active'}">보강 차시</button>
+          </div>
+        </div>
+        <p class="mhint">이 차시의 날짜만 바꿉니다. 차시 번호와 순서는 그대로예요. 수업 요일 · 기간 · 보강일을 바꾸거나 조건 초기화를 누르면 자동 계산으로 돌아갑니다.</p>
+      </div>`,
+      footer: `<span class="spacer"></span><button class="btn btn--ghost" data-close="1">취소</button><button class="btn btn--primary" id="cellSave">저장</button>`,
+      onMount(ctl) {
+        let kind = sess.makeup ? 'makeup' : 'reg';
+        const btns = ctl.body.querySelectorAll('#cellKind button');
+        btns.forEach(b => b.onclick = () => {
+          kind = b.dataset.k;
+          btns.forEach(x => x.classList.toggle('is-active', x === b));
+        });
+        ctl.foot.querySelector('#cellSave').onclick = () => {
+          const date = ctl.body.querySelector('#cellDate').value;
+          if (!date) { UI.toast('날짜를 선택해 주세요.', 'warn'); return; }
+          s.ovBase = built.sig;
+          s.ov[sess.no] = { date, makeup: kind === 'makeup' };
+          ctl.close();
+          save();
+          UI.toast(`${sess.no}차시를 ${D.md2(date)}(${D.dowName(date)})로 바꿨습니다.`, 'ok');
+        };
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------
+     엑셀용 스냅샷
+     ------------------------------------------------------------ */
+  function snapshot() {
+    const c = currentClass();
+    if (!c) return null;
+    const p = payload();
+    const rows = [];
+    termClasses().forEach(k => {
+      const s = settingsOf(k);
+      const b = build(p, s);
+      if (!b.ok || !b.sessions.length) return;
+      rows.push({
+        name: k.name,
+        days: s.dows.map(d => DOW[d]).join('·'),
+        time: Store.classTimeText(k),
+        perDay: s.perDay,
+        goal: s.goal,
+        makeups: s.makeups.map(m => m.date),
+        sessions: b.sessions,
+        times: b.sessions.map(x => Store.classTimeFor(k, x.date)),
+        stat: statOf(s, b)
+      });
+    });
+    const current = rows.find(r => r.name === c.name) || rows[0] || null;
+    return {
+      term: Store.currentTerm(),
+      termLabel: Store.termLabel(Store.currentTerm()),
+      start: p.start, end: p.end,
+      offs: (p.offs || []).slice(),
+      current, classes: rows, today: D.todayISO()
+    };
+  }
+
+  /* ------------------------------------------------------------
+     이벤트
+     ------------------------------------------------------------ */
+  function bind() {
+    if (!$('calcGrid')) return;
+
+    document.querySelectorAll('#schedNav .subtab').forEach(b => {
+      b.onclick = () => setView(b.dataset.sview);
+    });
+
+    $('btnCalcRun').onclick = run;
+    $('btnCalcReset').onclick = resetClass;
+    $('btnCalcXlsx').onclick = () => Excel.downloadSessions();
+
+    $('calcClass').onchange = e => {
+      cls = e.target.value;
+      lastAt = 0;
+      const p = payload();
+      p.lastClass = cls;
+      Store.saveCalc();
+      render();
+    };
+
+    $('calcStart').onchange = e => {
+      const p = payload();
+      p.start = e.target.value;
+      if (p.start && p.end && p.end < p.start) p.end = p.start;
+      save();
+    };
+    $('calcEnd').onchange = e => {
+      const p = payload();
+      p.end = e.target.value;
+      if (p.start && p.end && p.end < p.start) { p.start = p.end; UI.toast('시작일을 종료일에 맞췄습니다.', 'warn'); }
+      save();
+    };
+
+    $('btnCalcFromTerm').onclick = () => {
+      const ev = Store.events().find(e => e.kind === 'term' && e.start_date);
+      if (!ev) { UI.toast('홈에 등록된 교육기간이 없습니다. 홈에서 먼저 등록해 주세요.', 'warn'); return; }
+      const p = payload();
+      p.start = ev.start_date;
+      p.end = ev.end_date || ev.start_date;
+      save();
+      UI.toast(`홈 교육기간(${D.md2(p.start)} ~ ${D.md2(p.end)})을 가져왔습니다.`, 'ok');
+    };
+
+    $('calcDows').addEventListener('click', e => {
+      const b = e.target.closest('[data-dow]');
+      if (!b) return;
+      const c = currentClass();
+      if (!c) return;
+      const s = settingsOf(c);
+      const n = Number(b.dataset.dow);
+      const i = s.dows.indexOf(n);
+      if (i >= 0) {
+        if (s.dows.length === 1) { UI.toast('수업 요일은 하나 이상 골라 주세요.', 'warn'); return; }
+        s.dows.splice(i, 1);
+      } else {
+        s.dows.push(n);
+      }
+      s.dows.sort((a, b2) => a - b2);
+      save();
+    });
+
+    $('calcPerDay').addEventListener('click', e => {
+      const b = e.target.closest('[data-perday]');
+      if (!b) return;
+      const c = currentClass();
+      if (!c) return;
+      settingsOf(c).perDay = Number(b.dataset.perday) === 2 ? 2 : 1;
+      save();
+    });
+
+    $('calcGoal').addEventListener('change', e => {
+      const c = currentClass();
+      if (!c) return;
+      const v = Math.min(99, Math.max(1, Number(e.target.value) || 24));
+      settingsOf(c).goal = v;
+      e.target.value = String(v);
+      save();
+    });
+    $('calcGoal').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+    });
+
+    $('calcOffs').addEventListener('click', e => {
+      const del = e.target.closest('[data-off-del]');
+      if (del) {
+        const p = payload();
+        p.offs = (p.offs || []).filter(o => o.id !== del.dataset.offDel);
+        save();
+        UI.toast('휴강일을 뺐습니다.');
+        return;
+      }
+      if (e.target.closest('#btnAddOff')) addOff();
+    });
+
+    $('calcMakeups').addEventListener('click', e => {
+      const del = e.target.closest('[data-mk-del]');
+      if (del) {
+        const c = currentClass();
+        if (!c) return;
+        const s = settingsOf(c);
+        s.makeups = s.makeups.filter(m => m.id !== del.dataset.mkDel);
+        save();
+        UI.toast('보강일을 뺐습니다.');
+        return;
+      }
+      if (e.target.closest('#btnAddMakeup')) addMakeup();
+    });
+
+    $('calcGrid').addEventListener('click', e => {
+      const cell = e.target.closest('[data-cell]');
+      if (cell) openCell(cell.dataset.cell);
+    });
+    $('calcGrid').addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const cell = e.target.closest('[data-cell]');
+      if (!cell) return;
+      e.preventDefault();
+      openCell(cell.dataset.cell);
+    });
+  }
+
+  return { render, bind, setView, visible, snapshot, build, currentClass, state: () => ({ view, cls }) };
+})();

@@ -1,0 +1,716 @@
+/* ============================================================
+   수업 차시 자동 계산 — 조건 설정 · 월별 요약 · 가로 차시표
+   (afterschool_preview/src/css/session_calc.css 의 토큰·컴포넌트를
+    실제 앱의 탭 구조에 맞춰 옮긴 파일)
+   ============================================================ */
+
+.page--schedule { gap: 10px; }
+
+/* ---------- 탭 안의 하위 전환 ---------- */
+.subnav {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+}
+.subnav__tabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+.subtab {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  transition: background .14s ease, color .14s ease;
+}
+.subtab.is-active {
+  background: var(--surface);
+  border-color: var(--indigo-line);
+  color: var(--indigo-deep);
+  box-shadow: 0 1px 2px rgba(28, 34, 51, .07);
+}
+.subnav__note {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-4);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calcpane {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ============================================================
+   1. 조건 설정 카드
+   ============================================================ */
+.scsetup {
+  flex: 0 0 auto;
+  padding: 11px 15px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scsetup__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.scsetup__title { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.scsetup__title b {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.scsetup__title span {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-4);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scsetup__acts { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+
+.scbtn { height: 33px; padding: 0 12px; font-size: 12.5px; border-radius: 9px; }
+
+/* ---------- 줄 ---------- */
+.scrow { display: flex; align-items: flex-end; gap: 12px; min-width: 0; }
+.scrow--class { align-items: flex-end; }
+.scrow--chips { align-items: center; gap: 7px; }
+
+.scfld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.scfld__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.scfld__label em {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--indigo);
+  background: var(--indigo-soft);
+  border-radius: 4px;
+  padding: 0 4px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+}
+.scfld__label--inline { flex: 0 0 auto; font-size: 11px; color: var(--ink-3); }
+
+.scfld--term { flex: 0 0 372px; }
+.scfld--offs { flex: 1 1 auto; min-width: 0; }
+.scfld--cls { flex: 0 0 216px; }
+.scfld--dow { flex: 0 0 auto; }
+.scfld--perday { flex: 0 0 178px; }
+.scfld--goal { flex: 0 0 118px; }
+
+.sclink {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--indigo);
+  border-radius: 5px;
+  padding: 0 4px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--indigo-soft);
+}
+.sclink:hover { background: var(--indigo-line); }
+
+/* 기간 */
+.scterm { display: flex; align-items: center; gap: 6px; }
+.scdate { position: relative; display: inline-flex; align-items: center; flex: 1 1 0; min-width: 0; }
+.scdate .field {
+  width: 100%;
+  height: 34px;
+  padding: 0 46px 0 9px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--surface);
+}
+.scdate__dw {
+  position: absolute;
+  right: 9px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-4);
+  pointer-events: none;
+}
+.sctilde { font-size: 12px; font-weight: 600; color: var(--ink-4); }
+
+/* 과정 선택 */
+.scselect { height: 34px; font-size: 12.5px; font-weight: 600; }
+
+/* 요일 */
+.scdows { display: flex; gap: 4px; }
+.scdow {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-4);
+  box-shadow: var(--shadow-xs);
+}
+.scdow.is-on {
+  border-color: var(--indigo);
+  background: linear-gradient(180deg, #5560dc 0%, var(--indigo) 100%);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(74, 85, 210, .24);
+}
+
+/* 1일 차시 */
+.scseg {
+  display: flex;
+  gap: 3px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+}
+.scseg button {
+  flex: 1 1 0;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.scseg button.is-active {
+  background: var(--surface);
+  border-color: var(--indigo-line);
+  color: var(--indigo-deep);
+  box-shadow: 0 1px 2px rgba(28, 34, 51, .08);
+}
+
+/* 목표 차시 */
+.scgoal { display: flex; align-items: center; gap: 5px; }
+.scgoal .field {
+  width: 64px;
+  height: 34px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--indigo-deep);
+  border-color: var(--indigo-line);
+  -moz-appearance: textfield;
+}
+.scgoal .field::-webkit-outer-spin-button,
+.scgoal .field::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.scgoal__unit { font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+
+/* ---------- 휴강일 · 보강일 칩 ---------- */
+.scchips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; }
+
+.scchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 5px 0 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.scchip b { font-weight: 600; }
+.scchip i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ink-4);
+  cursor: pointer;
+}
+.scchip i:hover { background: rgba(0, 0, 0, .06); color: var(--ink-2); }
+.scchip--off { background: var(--gray-chip); border-color: #e5e2d9; }
+.scchip--off b { color: var(--gray-chip-ink); }
+.scchip--makeup { background: var(--coral-soft); border-color: var(--coral-line); color: #b0472a; }
+.scchip--makeup b { color: var(--coral); }
+.scchip--makeup i { color: #d99a86; }
+
+.scchip-add {
+  display: inline-flex;
+  align-items: center;
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.scchip-add:hover { border-color: var(--indigo); color: var(--indigo-deep); }
+.scchip-add--makeup { border-color: #efc7b8; color: #bf6a4c; }
+.scchip-add--makeup:hover { border-color: var(--coral); color: var(--coral); }
+
+.scchipnote {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 계산 설명 줄 ---------- */
+.scnote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-3);
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.scnote .ic { color: var(--ink-4); }
+.scnote b { font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.scnote .c-indigo { color: var(--indigo-deep); }
+.scnote .c-coral { color: var(--coral); }
+.scnote__arrow { color: var(--ink-4); flex: 0 0 auto; }
+.scnote__ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  height: 21px;
+  padding: 0 8px 0 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.scnote__ok--ok { background: var(--emerald-soft); color: var(--emerald); }
+.scnote__ok--warn { background: var(--amber-soft); color: var(--amber); }
+
+/* ============================================================
+   2. 월별 요약 바
+   ============================================================ */
+.scbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 15px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.scbar__stats { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; row-gap: 4px; }
+.scstat { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.scstat__k { font-size: 11px; font-weight: 600; color: var(--ink-3); letter-spacing: -0.01em; }
+.scstat__v {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  line-height: 1;
+}
+.scstat__v--coral { color: var(--coral); }
+.scstat__u { font-size: 11px; font-weight: 600; color: var(--ink-4); }
+.scvline { width: 1px; height: 18px; background: var(--line); }
+
+.scok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 3px;
+  height: 21px;
+  padding: 0 8px 0 6px;
+  border-radius: 6px;
+  background: var(--emerald-soft);
+  border: 1px solid var(--emerald-line);
+  color: var(--emerald);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.scok--warn { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber); }
+
+.scbar__months { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; row-gap: 5px; }
+.scbar__mlabel {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-4);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.scbar__mlabel b { color: var(--ink-2); font-weight: 700; }
+
+.scmo {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 8px 0 9px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+.scmo__m { font-size: 11.5px; font-weight: 700; color: var(--ink-2); letter-spacing: -0.02em; }
+.scmo__v { font-size: 14.5px; font-weight: 700; color: var(--ink); letter-spacing: -0.03em; line-height: 1; }
+.scmo__v i { font-style: normal; font-size: 10px; font-weight: 600; color: var(--ink-4); margin-left: 1px; }
+.scmo__d {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+  padding-left: 5px;
+  border-left: 1px solid var(--line);
+}
+.scmo__d em { font-style: normal; font-weight: 700; color: var(--coral); }
+.scmo__ck { color: var(--emerald); width: 13px; height: 13px; }
+.scmo.is-ok { background: linear-gradient(180deg, #f5fbf8 0%, #eff9f4 100%); border-color: var(--emerald-line); }
+.scmo.is-ok .scmo__v { color: #0a7f63; }
+.scmo.is-ok .scmo__m { color: #3d6f61; }
+.scmo.is-low { background: #fffdf6; border-color: var(--amber-line); }
+
+/* ============================================================
+   3. 차시표
+   ============================================================ */
+.sctable {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 15px 8px;
+}
+.sctable__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.sctable__title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sctable__title b { font-size: 14px; font-weight: 700; letter-spacing: -0.025em; white-space: nowrap; }
+.sctable__title span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sctable__tools { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.sctable__legend { display: flex; align-items: center; gap: 9px; }
+.sclegend__i {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.scsw { width: 8px; height: 8px; border-radius: 2.5px; flex: 0 0 auto; }
+.scsw--reg { background: var(--indigo); }
+.scsw--makeup { background: var(--coral); }
+
+.sceditnote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 23px;
+  padding: 0 9px 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--indigo-line);
+  background: var(--indigo-soft);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #5a63c4;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.sceditnote b { font-weight: 700; color: var(--indigo-deep); }
+
+.sctable__grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+.sctable__grid .empty-state { margin: auto; }
+
+/* 월 묶음 : 왼쪽 월 라벨 + 차시 칸 */
+.scgroup { flex: 0 0 auto; min-height: 0; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 6px; align-items: stretch; }
+.scgroup__label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+}
+.scgroup__label b { font-size: 11.5px; font-weight: 700; color: var(--ink-2); letter-spacing: -0.03em; }
+.scgroup__label span { font-size: 9px; font-weight: 600; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+
+.scgroup__cells {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-rows: minmax(64px, auto);
+  gap: 6px;
+  height: auto;
+}
+
+/* 차시 칸 — 차시 번호 + MM/DD (+ 보강 배지)만 */
+.sccell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 6px 8px 7px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #ffffff 0%, #fdfcf9 100%);
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  transition: border-color .14s ease, box-shadow .14s ease, transform .1s ease;
+}
+.sccell:hover {
+  border-color: var(--indigo-line);
+  box-shadow: 0 2px 8px rgba(74, 85, 210, .1);
+}
+.sccell:hover .sccell__date { color: var(--indigo-deep); }
+.sccell:active { transform: translateY(1px); }
+.sccell:focus-visible { outline: 2px solid var(--indigo); outline-offset: 1px; }
+.sccell__top { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
+.sccell__no {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--indigo-soft);
+  color: var(--indigo-deep);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.sccell__date {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.sccell__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--coral);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.sccell--makeup {
+  border-color: var(--coral-line);
+  background: linear-gradient(180deg, #fffaf8 0%, var(--coral-soft) 100%);
+}
+.sccell__time {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ink-4);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.sccell:hover .sccell__time { color: var(--indigo); }
+.sccell--makeup .sccell__time { color: #c07a62; }
+
+/* 요일별 수업 시간 — 수업 요일 버튼 아래 */
+.scdowtimes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.scdowtime {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.scdowtime b { color: var(--indigo-deep); font-weight: 700; }
+.scdowtime--off { color: var(--ink-4); border-style: dashed; }
+.scdowtime--off b { color: var(--ink-4); }
+.sccell--makeup .sccell__no { background: #fbdccf; color: #b94a28; }
+.sccell--makeup .sccell__date { color: #a8412a; }
+.sccell--makeup:hover { border-color: var(--coral); }
+
+.sctable__foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 6px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-4);
+  letter-spacing: -0.01em;
+}
+.sctable__footl { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.sctable__foot b { font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.sctable__footr {
+  padding-left: 12px;
+  border-left: 1px solid var(--line-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================
+   반응형
+   ============================================================ */
+@media (max-width: 1180px) {
+  .calcpane { flex: 0 0 auto; min-height: 0; }
+  .sctable { flex: 0 0 auto; }
+  .sctable__grid { flex: 0 0 auto; }
+  .scfld--term { flex: 1 1 300px; }
+  .scfld--offs { flex: 1 1 260px; }
+  .scrow { flex-wrap: wrap; row-gap: 8px; }
+}
+
+@media (max-width: 900px) {
+  .subnav { flex-direction: column; align-items: stretch; gap: 6px; }
+  .subnav__tabs { align-self: flex-start; }
+  .subnav__note { display: none; }
+
+  .scsetup__head { flex-wrap: wrap; row-gap: 8px; }
+  .scsetup__title { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .scsetup__title span { white-space: normal; }
+  .scsetup__acts { width: 100%; }
+  .scsetup__acts .scbtn { flex: 1 1 0; }
+
+  .scfld--term, .scfld--offs, .scfld--cls, .scfld--perday, .scfld--goal { flex: 1 1 100%; }
+  .scfld--dow { flex: 1 1 auto; }
+  .scdows { flex-wrap: nowrap; }
+  .scdow { flex: 1 1 0; width: auto; min-width: 32px; }
+  .scrow--chips { flex-wrap: wrap; row-gap: 6px; }
+  .scchipnote { display: none; }
+
+  .scbar { align-items: flex-start; }
+  .scbar__months { width: 100%; }
+  .scgroup { grid-template-columns: 34px minmax(0, 1fr); }
+  .scgroup__cells { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(56px, auto); height: auto; }
+  .sccell__date { font-size: 14.5px; }
+  .sctable__title span { white-space: normal; }
+  .sctable__foot { flex-wrap: wrap; row-gap: 4px; }
+  .sctable__footl, .sctable__footr { white-space: normal; }
+  .sctable__footr { padding-left: 0; border-left: 0; }
+}
+
+@media (max-width: 560px) {
+  .scsetup { padding: 11px 12px 12px; }
+  .scsetup__title b { font-size: 14px; }
+  .scselect, .scdate .field { height: 40px; font-size: 12.5px; }
+  .scdow { height: 38px; font-size: 12.5px; }
+  .scseg { height: 38px; }
+  .scseg button { height: 32px; font-size: 12px; }
+  .scgoal .field { height: 40px; font-size: 16px; }
+  .scnote { font-size: 10.5px; flex-wrap: wrap; row-gap: 3px; }
+  .scnote__ok { margin-left: 0; }
+
+  .scbar { padding: 8px 12px; }
+  .scstat__v { font-size: 16px; }
+  .scmo { height: 30px; }
+  .scmo__d { font-size: 9.5px; }
+
+  .sctable { padding: 10px 12px 8px; }
+  .sctable__head { flex-wrap: wrap; row-gap: 6px; }
+  .sctable__tools { width: 100%; flex-wrap: wrap; row-gap: 6px; justify-content: flex-start; }
+  .sctable__legend { display: none; }
+  .sceditnote { white-space: nowrap; font-size: 10px; height: 22px; padding: 0 7px; }
+  .sctable__tools #btnCalcXlsx { width: 100%; }
+
+  .sctable__grid { gap: 5px; }
+  .scgroup { flex: 0 0 auto; grid-template-columns: 30px minmax(0, 1fr); gap: 4px; }
+  .scgroup__cells { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(54px, auto); gap: 4px; }
+  .scgroup__label b { font-size: 10.5px; }
+  .scgroup__label span { font-size: 8.5px; }
+  .sccell { min-height: 54px; padding: 5px 6px 6px; border-radius: 8px; }
+  .sccell__date { font-size: 14px; }
+  .sccell__no { font-size: 9px; height: 15px; padding: 0 4px; }
+  .sccell__tag { height: 14px; font-size: 8px; padding: 0 4px; }
+}

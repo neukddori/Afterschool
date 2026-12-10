@@ -1,0 +1,180 @@
+/* ============================================================
+   반응형 — 태블릿 · 모바일에서도 같은 화면이 이어지도록
+   (1280 × 800 시안에는 영향을 주지 않습니다)
+   ============================================================ */
+
+/* 태블릿 가로 ~ 소형 노트북: 일정 화면을 위아래로 */
+@media (max-width: 1180px) {
+  body { overflow: auto; }
+  .app { height: auto; min-height: 100vh; }
+  .page { overflow: visible; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .cal__grid { flex: 0 0 auto; grid-template-rows: repeat(5, 88px); }
+  .lessons, .lessons__list { flex: 0 0 auto; overflow: visible; }
+  .lessons__list { max-height: none; }
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .evcard__body { max-height: none; }
+}
+
+/* 태블릿 세로 · 휴대폰 */
+@media (max-width: 900px) {
+  .topbar { height: auto; padding: 10px 14px; flex-wrap: wrap; row-gap: 8px; }
+  .brand__title { font-size: 15.5px; }
+  /* 휴대폰에서도 학교 이름은 보이고 눌러서 수정할 수 있게 (기간 · 과정 수는 숨김) */
+  .brand__sub { display: flex; gap: 0; }
+  .brand__sub > i,
+  .brand__sub > #brandTerm,
+  .brand__sub > #brandClassCount { display: none; }
+  .brand__school { max-width: 210px; padding: 0 3px; margin: 0 -3px; font-size: 11px; }
+  .brand__mark { width: 34px; height: 34px; border-radius: 10px; }
+  .teacher, .status__time { display: none; }
+  .topbar__right { gap: 6px; }
+  .chipbtn { height: 32px; padding: 0 9px; }
+  .chipbtn span { display: none; }
+
+  .tabbar { height: 48px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
+  .tabbar::-webkit-scrollbar { display: none; }
+  .tabbar__note { display: none; }
+  .tab { padding: 0 11px; font-size: 12.5px; }
+  .tab__soon { display: none; }
+
+  .page { padding: 12px 14px 18px; gap: 10px; }
+  .page-head { flex-wrap: wrap; row-gap: 6px; }
+  .page-head h1 { font-size: 19px; }
+  .page-head__desc { display: none; }
+
+  .toolbar { flex-wrap: wrap; row-gap: 8px; }
+  .chips { width: 100%; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .toolbar__spacer { display: none; }
+  .search { flex: 1 1 100%; width: auto; }
+  .toolbar__actions { flex: 1 1 100%; }
+  .toolbar__actions .btn { flex: 1 1 0; }
+
+  .quickadd { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .quickadd__label { min-width: 0; }
+  .quickadd__form { flex-wrap: wrap; row-gap: 8px; }
+  .q-name, .q-class, .q-tel { flex: 1 1 100px; width: auto; }
+  .q-grade, .q-ban { flex: 1 1 46px; width: auto; }
+  .q-memo { flex: 1 1 100%; }
+  .quickadd .btn--primary { flex: 1 1 100%; }
+
+  .tablecard__head { height: auto; padding: 10px 14px; flex-wrap: wrap; row-gap: 6px; }
+  .tablecard { flex: 0 0 auto; overflow: visible; }
+  .roster, .roster-cards { overflow: visible; }
+  .roster { overflow-x: auto; }
+  .roster table { min-width: 980px; }
+  .tablecard__foot { height: auto; padding: 8px 14px; flex-wrap: wrap; row-gap: 6px; }
+  .footnote { font-size: 10px; line-height: 1.4; }
+
+  .cal { padding: 12px; }
+  .cal__grid { grid-template-rows: repeat(5, 74px); gap: 4px; }
+  .day { padding: 5px 4px 4px; border-radius: 8px; }
+  .day__num { font-size: 11.5px; }
+  .mk { font-size: 9px; height: 15px; padding: 0 4px; }
+  .day__time { display: none; }
+  .legend { flex-wrap: wrap; row-gap: 4px; }
+  .legend__count { margin-left: 0; width: 100%; }
+
+  .side { gap: 10px; }
+  .editor { padding: 12px; }
+
+  /* 홈 */
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .ev-acts { opacity: 1; }
+  .statgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 휴대폰 세로 — 달력은 점 표시로 간단히 */
+@media (max-width: 560px) {
+  /* 휴대폰 세로 — 명단은 카드로 바뀌므로 날짜·메모 열은 숨긴다 */
+  .roster .c-date, .roster thead .c-date, .roster .c-memo, .roster thead .c-memo { display: none; }
+  .roster .c-cert { width: 118px; }
+  .roster table { min-width: 0; }
+  .chips { flex-wrap: wrap; overflow: visible; row-gap: 6px; }
+  /* 과정이 많아도 휴대폰에서는 줄바꿈해서 화면 밖으로 나가지 않게 */
+  .chips.scroll { flex-wrap: wrap; overflow: visible; }
+  .cal__head { flex-wrap: wrap; row-gap: 6px; }
+  .cal__grid { grid-template-rows: repeat(5, 66px); }
+  .day { padding: 5px 4px 4px; }
+  .day__marks { flex-direction: row; gap: 3px; align-items: center; }
+  .mk {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+    gap: 0;
+    overflow: visible;
+  }
+  .mk::before { display: none; }
+  .mk--reg { background: var(--indigo); }
+  .mk--makeup { background: var(--coral); }
+  .mk--exam { background: var(--amber); }
+  .mk--off { background: #b9bdc7; }
+  .day.is-sel .mk--reg { background: var(--indigo); box-shadow: none; }
+  .day__note { display: none; }
+  .day__num .today-dot { display: none; }
+  .frow { flex-wrap: wrap; }
+  .fld--num { flex: 1 1 100%; }
+
+  /* 홈 */
+  .home-grid { gap: 10px; }
+  .evcard__head { flex-wrap: wrap; row-gap: 6px; }
+  .evcard__head .btn-mini { order: 3; margin-left: 39px; }
+  .termcard__head { flex-wrap: wrap; row-gap: 6px; }
+  .termcard__head .btn-mini { order: 3; margin-left: 39px; }
+  .statgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 12px; }
+  .statbox { padding: 8px 8px 7px; }
+  .statbox__n { font-size: 17px; }
+  .statbox__l { font-size: 10px; }
+  .dday { width: 44px; height: 40px; }
+  .ev-row { gap: 8px; padding: 7px 6px; }
+  .todaycard__body { max-height: none; }
+  /* 휴대폰 상단 바 — 저장 표시는 점·아이콘만 */
+  .topbar__right { gap: 5px; }
+  .status { height: 32px; padding: 0 9px; gap: 5px; }
+  .status__label { display: none; }
+  .status .ic { width: 14px; height: 14px; }
+  .termselect { height: 32px; padding: 0 24px 0 9px; }
+  .termselect select { font-size: 11.5px; }
+
+  /* 휴대폰 수기 등록 — 손가락으로 누르기 편하게 */
+  .quickadd { padding: 12px 12px 13px; gap: 11px; }
+  .quickadd__form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+  .quickadd__form .field {
+    width: 100%;
+    height: 46px;
+    font-size: 14px;
+    border-radius: 11px;
+    padding: 0 13px;
+    background-color: #fff;
+  }
+  .quickadd__form .field::placeholder { font-size: 12.5px; }
+  .q-name, .q-class, .q-tel, .q-memo { grid-column: 1 / -1; }
+  .q-grade, .q-ban, .q-num, .q-place { grid-column: span 1; }
+  .q-kind { grid-column: 1 / -1; }
+  .quickadd .btn--primary {
+    grid-column: 1 / -1;
+    height: 48px;
+    font-size: 14.5px;
+    border-radius: 11px;
+    margin-top: 2px;
+  }
+  .quickadd__t b { font-size: 13px; }
+  .quickadd__t span { font-size: 11px; }
+
+  .chips .chip { height: 40px; padding: 0 13px; font-size: 13px; }
+  .toolbar__actions .btn { height: 44px; font-size: 13px; }
+  .search .field { height: 44px; font-size: 14px; }
+  .tablecard__tools .field--xs { height: 34px; }
+  .sortbtn { height: 34px; }
+
+  /* 지도안 탭 */
+  .plancard { padding: 20px 18px; }
+}

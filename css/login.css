@@ -1,0 +1,215 @@
+/* ============================================================
+   로그인 · 선생님 등록 화면
+   ============================================================ */
+
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 28px 18px;
+  overflow-y: auto;
+  background:
+    radial-gradient(880px 520px at 12% -6%, rgba(74, 85, 210, .13), transparent 62%),
+    radial-gradient(760px 460px at 96% 8%, rgba(11, 149, 115, .10), transparent 60%),
+    radial-gradient(900px 560px at 52% 112%, rgba(224, 90, 53, .06), transparent 64%),
+    var(--bg);
+}
+.gate[hidden] { display: none; }
+
+.gate__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(420px 280px at 50% 46%, rgba(255, 255, 255, .9), transparent 70%);
+}
+
+.gate__wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 430px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: 0 2px 6px rgba(28, 34, 51, .05), 0 22px 48px rgba(28, 34, 51, .09);
+  padding: 24px 24px 18px;
+}
+
+.login-brand { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; }
+.brand__mark--lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+.brand__mark--lg .ic { width: 24px; height: 24px; }
+.login-brand__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.login-brand__t b {
+  font-size: 17.5px;
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  color: var(--ink);
+}
+.login-brand__t span { font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
+
+/* 로그인 / 등록 전환 */
+.authseg {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 16px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+}
+.authseg button {
+  flex: 1 1 0;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink-3);
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.authseg button.is-active {
+  background: var(--surface);
+  color: var(--indigo-deep);
+  border: 1px solid var(--indigo-line);
+  box-shadow: 0 1px 2px rgba(28, 34, 51, .08);
+}
+
+.authform { display: flex; flex-direction: column; gap: 11px; }
+.authfld { display: flex; flex-direction: column; gap: 5px; }
+.authfld > span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  letter-spacing: -0.01em;
+}
+.authfld .field { height: 42px; font-size: 13.5px; }
+.authfld .field:disabled { background: var(--surface-2); color: var(--ink-3); }
+
+.authsubmit { height: 44px; margin-top: 5px; font-size: 14px; }
+
+.authhint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-line);
+  color: var(--amber);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.authhint[hidden] { display: none; }
+
+.autherr {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--coral-soft);
+  border: 1px solid var(--coral-line);
+  color: var(--coral);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.autherr[hidden] { display: none; }
+
+.authnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 13px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-4);
+}
+.authnote .ic { width: 13px; height: 13px; color: var(--emerald); flex: 0 0 auto; margin-top: 1px; }
+
+.login-card--demo { border-color: var(--amber-line); }
+.login-card--demo .authnote .ic { color: var(--amber); }
+.login-card--demo .authsubmit {
+  background: linear-gradient(180deg, #c99622 0%, var(--amber) 100%);
+  box-shadow: 0 1px 2px rgba(176, 125, 16, .28), 0 6px 16px rgba(176, 125, 16, .2);
+}
+.login-card--demo .authseg button.is-active { color: var(--ink-2); border-color: var(--line); }
+
+.authalt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 11px;
+}
+.authalt__btn {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: -0.01em;
+  text-decoration: underline;
+  text-underline-offset: 2.5px;
+  text-decoration-color: var(--line-strong);
+}
+.authalt__btn:hover { color: var(--indigo); text-decoration-color: var(--indigo-line); }
+.authalt__btn[hidden] { display: none; }
+
+.gate__feats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.gate__feats li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: -0.01em;
+}
+.fdot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+.fdot--indigo { background: var(--indigo); }
+.fdot--emerald { background: var(--emerald); }
+.fdot--coral { background: var(--coral); }
+
+/* 상단 바의 선생님 전환 · 로그아웃 */
+.chipbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  box-shadow: var(--shadow-xs);
+  transition: border-color .15s ease, background .15s ease;
+}
+.chipbtn .ic { width: 14px; height: 14px; color: var(--ink-3); }
+.chipbtn:hover { border-color: var(--line-strong); }
+.chipbtn--quiet { color: var(--ink-3); }
+
+@media (max-width: 900px) {
+  .login-card { padding: 20px 18px 16px; }
+  .login-brand__t b { font-size: 16px; }
+  .gate { place-items: start center; padding: 22px 14px; }
+}

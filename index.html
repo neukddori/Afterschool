@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방과후 컴퓨터 교실 관리</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/login.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/students.css">
+<link rel="stylesheet" href="css/schedule.css">
+<link rel="stylesheet" href="css/session_calc.css">
+<link rel="stylesheet" href="css/modal.css">
+<link rel="stylesheet" href="css/terms.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<!-- ============================================================
+     로그인 · 선생님 등록
+     ============================================================ -->
+<div class="gate" id="gate">
+  <div class="gate__glow" aria-hidden="true"></div>
+
+  <div class="gate__wrap">
+    <section class="login-card">
+      <div class="login-brand">
+        <span class="brand__mark brand__mark--lg">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8.5 21h7M12 17v4"/></svg>
+        </span>
+        <div class="login-brand__t">
+          <b>방과후 컴퓨터 교실 관리</b>
+          <span>분기 · 과정 · 등록생 · 자격증 · 일정을 한 곳에서</span>
+        </div>
+      </div>
+
+      <div class="authseg" id="authSeg">
+        <button type="button" class="is-active" data-mode="login">로그인</button>
+        <button type="button" data-mode="register">회원가입</button>
+      </div>
+
+      <form class="authform" id="authForm" autocomplete="off" novalidate>
+        <label class="authfld" id="nameFld">
+          <span id="nameLabel">선생님 이름</span>
+          <input class="field" id="authName" type="text" placeholder="예: 박성희" maxlength="20" autocomplete="name">
+        </label>
+        <label class="authfld" id="emailFld">
+          <span>이메일</span>
+          <input class="field" id="authEmail" type="email" placeholder="teacher@example.com" autocomplete="username">
+        </label>
+        <label class="authfld">
+          <span id="authPwLabel">비밀번호</span>
+          <input class="field" id="authPw" type="password" placeholder="6자 이상 입력" autocomplete="current-password">
+        </label>
+        <label class="authfld" id="authPw2Wrap" hidden>
+          <span>비밀번호 확인</span>
+          <input class="field" id="authPw2" type="password" placeholder="한 번 더 입력" autocomplete="new-password">
+        </label>
+
+        <div class="authhint" id="authHint" hidden></div>
+        <div class="autherr" id="authErr" hidden></div>
+
+        <button class="btn btn--primary btn--block authsubmit" id="authSubmit" type="submit">로그인</button>
+      </form>
+
+      <div class="authnote" id="authNote">
+        <svg class="ic" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+        <span id="authNoteText">Supabase 로그인 — 선생님 본인 자료만 서버에서 열립니다 (RLS 보호)</span>
+      </div>
+
+      <div class="authalt">
+        <button type="button" class="authalt__btn" id="btnDemo">체험(로컬) 모드로 둘러보기</button>
+        <button type="button" class="authalt__btn" id="btnCloud" hidden>← 이메일 로그인으로 돌아가기</button>
+      </div>
+    </section>
+
+    <ul class="gate__feats">
+      <li><span class="fdot fdot--indigo"></span>1~4분기 · 방학 특강</li>
+      <li><span class="fdot fdot--emerald"></span>과정 8개 이상 관리</li>
+      <li><span class="fdot fdot--coral"></span>엑셀 · 자격증 · 실시간 저장</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================
+     앱
+     ============================================================ -->
+<div class="app" id="app" hidden>
+
+  <!-- ===== 상단 바 ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__mark">
+        <svg class="ic" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8.5 21h7M12 17v4"/></svg>
+      </span>
+      <div class="brand__text">
+        <span class="brand__title">방과후 컴퓨터 교실 관리</span>
+        <span class="brand__sub">
+          <button type="button" class="brand__school" id="brandSchool" title="학교 이름 수정">
+            <span id="brandSchoolText">대구대명초등학교</span>
+            <svg class="ic brand__school-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 4.6a2.2 2.2 0 0 1 3.1 3.1L8.4 18H5.3v-3.1Z"/><path d="M13.6 6.6l3.8 3.8"/></svg>
+          </button>
+          <i></i>
+          <span id="brandTerm">2026학년도</span>
+          <i></i>
+          <span id="brandClassCount">과정 7개</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="topbar__right">
+      <label class="termselect" title="분기 · 방학 특강 선택">
+        <svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.6h17M8.2 3v4M15.8 3v4"/></svg>
+        <select id="termSelect"></select>
+      </label>
+
+      <button class="chipbtn chipbtn--term" id="btnTermManage" title="분기 추가 · 수정 · 삭제">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 5.4v13.2M5.4 12h13.2"/></svg>
+        <span>분기</span>
+      </button>
+
+      <span class="status" id="syncStatus" title="저장 상태">
+        <span class="status__pulse"></span>
+        <svg class="ic" viewBox="0 0 24 24"><path d="M17.5 19H7a4.5 4.5 0 0 1-.6-8.96A6.5 6.5 0 0 1 18.9 11.2A4 4 0 0 1 17.5 19Z"/></svg>
+        <span class="status__label" id="syncLabel">Supabase 실시간 저장</span>
+        <span class="status__time" id="syncTime">—</span>
+      </span>
+
+      <span class="teacher">
+        <span class="teacher__av" id="teacherAv">선</span>
+        <span class="teacher__name" id="teacherName">선생님</span>
+      </span>
+
+      <button class="chipbtn" id="btnSwitch" title="다른 선생님으로 로그인">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M15.5 19.5v-1.6a3.6 3.6 0 0 0-3.6-3.6H6.6A3.6 3.6 0 0 0 3 17.9v1.6"/><circle cx="9.2" cy="7.4" r="3.4"/><path d="M17.4 8.6h4.2M19.5 6.5v4.2"/></svg>
+        <span>선생님 전환</span>
+      </button>
+
+      <button class="chipbtn chipbtn--quiet" id="btnLogout" title="로그아웃">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M9.4 20.4H5.6a1.8 1.8 0 0 1-1.8-1.8V5.4a1.8 1.8 0 0 1 1.8-1.8h3.8"/><path d="M15.4 16.2 19.8 12l-4.4-4.2M19.2 12H9.2"/></svg>
+        <span>로그아웃</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== 탭 ===== -->
+  <nav class="tabbar">
+    <div class="tabs" id="tabs">
+      <a class="tab is-active" href="#home" data-tab="home">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M4 10.6 12 4l8 6.6V19a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 19Z"/><path d="M9.4 20.6v-6.4h5.2v6.4"/></svg>
+        홈 · 일정 요약
+      </a>
+      <a class="tab" href="#students" data-tab="students">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M16 19.5v-1.8a4 4 0 0 0-4-4H6.5a4 4 0 0 0-4 4v1.8"/><circle cx="9.3" cy="7.2" r="3.7"/><path d="M21.5 19.5v-1.8a4 4 0 0 0-3-3.85M16.3 3.7a3.7 3.7 0 0 1 0 7"/></svg>
+        등록생 · 자격증
+      </a>
+      <a class="tab" href="#schedule" data-tab="schedule">
+        <svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.6h17M8.2 3v4M15.8 3v4"/><path d="M7.6 13.4h3.2M7.6 16.9h6.6"/></svg>
+        수업 차시 · 보강 일정
+      </a>
+      <a class="tab" href="#plan" data-tab="plan">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M13.5 3.2H7.2a2.4 2.4 0 0 0-2.4 2.4v12.8a2.4 2.4 0 0 0 2.4 2.4h9.6a2.4 2.4 0 0 0 2.4-2.4V8.9Z"/><path d="M13.4 3.3v5.4h5.6M8.6 13.2h6.8M8.6 16.8h4.6"/></svg>
+        지도안 · 업무일지
+        <span class="tab__soon">양식 연동 예정</span>
+      </a>
+    </div>
+    <span class="tabbar__note" id="tabNote">
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2v.1M12 11.4V16"/></svg>
+      시험 일정 · 교육기간은 홈에서 바로 추가할 수 있습니다
+    </span>
+  </nav>
+
+  <!-- ============================================================
+       홈 · 일정 요약
+       ============================================================ -->
+  <main class="page page--home" id="viewHome" hidden>
+    <div class="page-head">
+      <div class="page-head__left">
+        <h1>홈 · 일정 요약</h1>
+        <span class="count-pill" id="homeTermPill">—</span>
+      </div>
+      <p class="page-head__desc">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m8.4 12.2 2.5 2.5 4.7-4.9"/></svg>
+        오늘 <b id="homeToday">—</b> · 모든 변경은 자동 저장됩니다
+      </p>
+    </div>
+
+    <div class="home-grid">
+      <!-- 시험 일정 -->
+      <section class="card evcard evcard--exam">
+        <div class="evcard__head">
+          <span class="evcard__ic evcard__ic--exam">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M6.6 3.4h10.8a1.6 1.6 0 0 1 1.6 1.6v14.4a1 1 0 0 1-1.5.9L12 16.9l-5.5 3.4a1 1 0 0 1-1.5-.9V5a1.6 1.6 0 0 1 1.6-1.6Z"/><path d="M9.2 8.4h5.6"/></svg>
+          </span>
+          <div class="evcard__t">
+            <b>시험 일정</b>
+            <span id="examCount">0건</span>
+          </div>
+          <button class="btn-mini btn-mini--indigo" data-add-event="exam">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M12 5.4v13.2M5.4 12h13.2"/></svg>
+            시험 일정 추가
+          </button>
+        </div>
+        <div class="evcard__body scroll" id="examList"></div>
+      </section>
+
+      <!-- 컴퓨터실 교육기간 -->
+      <section class="card termcard">
+        <div class="termcard__head">
+          <span class="evcard__ic evcard__ic--term">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M4 6.4h16M4 12h16M4 17.6h16"/><circle cx="8" cy="6.4" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="10.5" cy="17.6" r="1.5"/></svg>
+          </span>
+          <div class="evcard__t">
+            <b>컴퓨터실 교육기간</b>
+            <span id="termSub">—</span>
+          </div>
+          <button class="btn-mini" data-add-event="term">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M12 5.4v13.2M5.4 12h13.2"/></svg>
+            기간 등록
+          </button>
+        </div>
+        <div class="termcard__body scroll" id="termBody"></div>
+      </section>
+
+      <!-- 반별 인원 -->
+      <section class="card classcount">
+        <div class="classcount__head">
+          <span class="evcard__ic evcard__ic--class">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M16 19.5v-1.8a4 4 0 0 0-4-4H6.5a4 4 0 0 0-4 4v1.8"/><circle cx="9.3" cy="7.2" r="3.7"/><path d="M21.5 19.5v-1.8a4 4 0 0 0-3-3.85M16.3 3.7a3.7 3.7 0 0 1 0 7"/></svg>
+          </span>
+          <div class="evcard__t">
+            <b>반별 인원</b>
+            <span id="classCountSub">—</span>
+          </div>
+          <button class="btn-mini" id="btnManageClasses">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M15.6 4.6a2.2 2.2 0 0 1 3.1 3.1L8.4 18h-3.1v-3.1Z"/></svg>
+            과정 관리
+          </button>
+        </div>
+        <div class="classcount__body scroll" id="classCountList"></div>
+        <div class="classcount__foot" id="classCountFoot"></div>
+      </section>
+
+      <!-- 주요 일정 -->
+      <section class="card evcard">
+        <div class="evcard__head">
+          <span class="evcard__ic evcard__ic--etc">
+            <svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.6h17M8.2 3v4M15.8 3v4"/></svg>
+          </span>
+          <div class="evcard__t">
+            <b>주요 일정</b>
+            <span id="etcCount">0건</span>
+          </div>
+          <button class="btn-mini" data-add-event="etc">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M12 5.4v13.2M5.4 12h13.2"/></svg>
+            일정 추가
+          </button>
+        </div>
+        <div class="evcard__body scroll" id="etcList"></div>
+      </section>
+
+      <!-- 오늘 · 이번 주 수업 -->
+      <section class="card todaycard">
+        <div class="todaycard__head">
+          <b>오늘 · 이번 주 수업</b>
+          <span id="weekSummary" class="todaycard__sum">—</span>
+        </div>
+        <div class="todaycard__body scroll" id="todayList"></div>
+      </section>
+
+      <!-- 월별 수강생 · 취소생 -->
+      <section class="card monthcard">
+        <div class="monthcard__head">
+          <span class="evcard__ic evcard__ic--month">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.4V9.6M9.4 19.4V5M14.8 19.4v-6.6M20.2 19.4V7.4"/><path d="M2.6 19.4h18.8"/></svg>
+          </span>
+          <div class="evcard__t">
+            <b>월별 수강생 · 취소생</b>
+            <span id="monthSub">—</span>
+          </div>
+        </div>
+        <div class="monthcard__body scroll" id="monthList"></div>
+        <div class="monthcard__foot">
+          <span class="monthlegend"><i class="ml ml--active"></i>수강중</span>
+          <span class="monthlegend"><i class="ml ml--cancel"></i>그 달 취소</span>
+          <span class="monthlegend__sum" id="monthSum">—</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       등록생 · 자격증
+       ============================================================ -->
+  <main class="page" id="viewStudents" hidden>
+    <div class="page-head">
+      <div class="page-head__left">
+        <h1>등록생 · 자격증</h1>
+        <span class="count-pill">수강 <b id="studentTotal">0</b>명</span>
+        <span class="count-pill count-pill--gray">취소 <b id="cancelTotal">0</b>명</span>
+      </div>
+      <p class="page-head__desc">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m8.4 12.2 2.5 2.5 4.7-4.9"/></svg>
+        이번 주 신규 <b id="newWeekCount">0명</b> · 자격증 <b id="certTotalCount">0건</b>
+      </p>
+    </div>
+
+    <div class="toolbar">
+      <div class="chips scroll" id="classChips"></div>
+      <span class="toolbar__spacer"></span>
+      <label class="search">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m15.6 15.6 4.2 4.2"/></svg>
+        <input class="field" type="text" id="studentSearch" placeholder="이름 · 전화 · 학년 · 반으로 찾기">
+      </label>
+      <div class="toolbar__actions">
+        <button class="btn btn--soft" id="btnNextTerm">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M4 7.4h10.4a3.4 3.4 0 0 1 3.4 3.4v6.4"/><path d="m14.4 14.4 3.4 3.4 3.4-3.4"/><path d="M4 7.4V4.2M4 7.4V11"/></svg>
+          다음 분기 등록
+        </button>
+        <button class="btn btn--soft" id="btnUpload">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M12 16V4.2M7.6 12.2 12 16.6l4.4-4.4"/><path d="M4.4 15.4v2.6a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-2.6"/></svg>
+          엑셀 업로드
+        </button>
+        <button class="btn btn--ghost" id="btnDownload">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M12 4.2v11.8M7.6 11.8 12 7.4l4.4 4.4"/><path d="M4.4 15.4v2.6a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-2.6"/></svg>
+          엑셀 다운로드
+        </button>
+      </div>
+    </div>
+
+    <div class="quickadd">
+      <div class="quickadd__label">
+        <span class="quickadd__icon">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M12 5.4v13.2M5.4 12h13.2"/></svg>
+        </span>
+        <div class="quickadd__t">
+          <b>빠른 수기 등록</b>
+          <span>이름 · 과정만 있으면 OK · 학년 · 반 · 번호 · 하교 후 이동장소도 함께</span>
+        </div>
+      </div>
+      <div class="quickadd__form">
+        <input class="field q-name" type="text" id="qName" placeholder="이름">
+        <select class="field q-class" id="qClass"></select>
+        <input class="field q-grade tnum" type="text" id="qGrade" maxlength="2" inputmode="numeric" placeholder="학년">
+        <input class="field q-ban tnum" type="text" id="qBan" maxlength="2" inputmode="numeric" placeholder="반">
+        <input class="field q-num tnum" type="text" id="qNo" maxlength="4" inputmode="numeric" placeholder="번호">
+        <input class="field q-place" type="text" id="qPlace" maxlength="24" list="qPlaceList" placeholder="하교 후 · 돌봄교실">
+        <datalist id="qPlaceList">
+          <option value="돌봄교실"></option><option value="귀가"></option><option value="태권도"></option>
+          <option value="학원"></option><option value="방과후교실"></option>
+        </datalist>
+        <input class="field q-tel" type="tel" id="qTel" placeholder="010-0000-0000">
+        <select class="field q-kind" id="qKind" title="재수강을 고르면 다음 분기에도 자동 등록됩니다">
+          <option value="new">신규</option>
+          <option value="retake">재수강 → 다음 분기</option>
+        </select>
+        <input class="field q-memo" type="text" id="qMemo" placeholder="메모 (선택) · 예: 하교 15:40, 형제 등록">
+        <button class="btn btn--primary" id="btnQuickAdd">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M12 5.4v13.2M5.4 12h13.2"/></svg>
+          등록하기
+        </button>
+      </div>
+    </div>
+
+    <section class="card tablecard">
+      <div class="tablecard__head">
+        <div class="tablecard__title">
+          <b>등록생 명단</b>
+          <span id="rosterSub">0명</span>
+        </div>
+        <div class="tablecard__tools">
+          <select class="field field--xs" id="statusFilter">
+            <option value="all">상태 전체</option>
+            <option value="active">수강중</option>
+            <option value="cancel">수강취소</option>
+          </select>
+          <button class="sortbtn" id="btnSort">
+            <span id="sortLabel">최근 등록순</span>
+            <svg class="ic" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="roster scroll">
+        <table>
+          <colgroup>
+            <col class="c-no"><col class="c-class"><col class="c-name"><col class="c-grade"><col class="c-ban"><col class="c-num">
+            <col class="c-place"><col class="c-tel"><col class="c-date"><col class="c-status">
+            <col class="c-cert"><col class="c-memo"><col class="c-manage">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="c-no">순번</th>
+              <th class="c-class">과정</th>
+              <th class="c-name">이름 · 구분</th>
+              <th class="c-grade">학년</th>
+              <th class="c-ban">반</th>
+              <th class="c-num">번호</th>
+              <th class="c-place">하교 후</th>
+              <th class="c-tel">전화번호</th>
+              <th class="c-date">등록일</th>
+              <th class="c-status">상태</th>
+              <th class="c-cert">자격증</th>
+              <th class="c-memo">메모</th>
+              <th class="c-manage">관리</th>
+            </tr>
+          </thead>
+          <tbody id="rosterBody"></tbody>
+        </table>
+        <div class="roster-cards" id="rosterCards"></div>
+        <div class="emptybox" id="rosterEmpty" hidden>          <b>이 분기 등록생이 아직 없습니다</b>
+          <span>위 빠른 등록에 이름을 적거나, 엑셀 파일을 올리면 한 번에 명단이 채워집니다. 지난 분기 명단을 그대로 가져올 수도 있어요.</span>
+          <button class="btn btn--soft" id="btnCopyPrev" style="margin-top:8px;height:32px">지난 분기 명단 가져오기</button>
+        </div>
+      </div>
+
+      <div class="tablecard__foot">
+        <span class="footnote">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m8.4 12.2 2.5 2.5 4.7-4.9"/></svg>
+          엑셀 업로드는 이름·전화번호로 중복을 자동 확인하고, ↻ 버튼을 누르면 재수강으로 다음 분기에 바로 등록됩니다
+        </span>
+        <div class="pager" id="pager"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================
+       수업 차시 · 보강 일정
+       ============================================================ -->
+  <main class="page page--schedule" id="viewSchedule" hidden>
+    <div class="subnav">
+      <div class="subnav__tabs" id="schedNav">
+        <button type="button" class="subtab is-active" data-sview="calc">차시 자동 계산</button>
+        <button type="button" class="subtab" data-sview="calendar">달력 · 보강 일정</button>
+      </div>
+      <span class="subnav__note" id="schedNote">교육기간과 반별 요일만 넣으면 차시·날짜가 자동으로 채워집니다</span>
+    </div>
+
+    <!-- ===== 차시 자동 계산 ===== -->
+    <section class="calcpane" id="schedCalc">
+      <section class="card scsetup">
+        <div class="scsetup__head">
+          <div class="scsetup__title">
+            <b>수업 차시 · 날짜 자동 계산</b>
+            <span>분기 공통 기간·휴강일은 모든 반이 함께 쓰고, 반별 요일 · 차시 구성만 다르게 두면 됩니다</span>
+          </div>
+          <div class="scsetup__acts">
+            <button class="btn btn--ghost scbtn" id="btnCalcReset">
+              <svg class="ic ic--sm" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.2 4.6v4.6h4.6"/></svg>
+              조건 초기화
+            </button>
+            <button class="btn btn--primary scbtn" id="btnCalcRun">
+              <svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.6"/><path d="M7.8 7h8.4M8.2 11h2.2M13.6 11h2.2M8.2 15h2.2M13.6 15h2.2"/></svg>
+              차시 자동 계산하기
+            </button>
+          </div>
+        </div>
+
+        <!-- 분기 공통 : 기간 + 휴강일 -->
+        <div class="scrow">
+          <div class="scfld scfld--term">
+            <span class="scfld__label">수업 기간 <em>분기 공통</em></span>
+            <div class="scterm">
+              <span class="scdate">
+                <input class="field" type="date" id="calcStart" aria-label="수업 시작일">
+                <i class="scdate__dw" id="calcStartDow"></i>
+              </span>
+              <span class="sctilde">~</span>
+              <span class="scdate">
+                <input class="field" type="date" id="calcEnd" aria-label="수업 종료일">
+                <i class="scdate__dw" id="calcEndDow"></i>
+              </span>
+            </div>
+          </div>
+
+          <div class="scfld scfld--offs">
+            <span class="scfld__label">
+              연휴 · 학교 휴강일 <em>분기 공통</em>
+              <button type="button" class="sclink" id="btnCalcFromTerm">홈 교육기간에서 가져오기</button>
+            </span>
+            <div class="scchips" id="calcOffs"></div>
+          </div>
+        </div>
+
+        <!-- 반별 : 요일 · 1일 차시 · 목표 -->
+        <div class="scrow scrow--class">
+          <label class="scfld scfld--cls">
+            <span class="scfld__label">과정(반)</span>
+            <select class="field scselect" id="calcClass"></select>
+          </label>
+
+          <div class="scfld scfld--dow">
+            <span class="scfld__label">수업 요일</span>
+            <div class="scdows" id="calcDows">
+              <button type="button" class="scdow" data-dow="1">월</button>
+              <button type="button" class="scdow" data-dow="2">화</button>
+              <button type="button" class="scdow" data-dow="3">수</button>
+              <button type="button" class="scdow" data-dow="4">목</button>
+              <button type="button" class="scdow" data-dow="5">금</button>
+              <button type="button" class="scdow" data-dow="6">토</button>
+            </div>
+            <span class="scdowtimes" id="calcTimes"></span>
+          </div>
+
+          <div class="scfld scfld--perday">
+            <span class="scfld__label">1일 차시 수</span>
+            <div class="scseg" id="calcPerDay">
+              <button type="button" data-perday="1">1일 1차시</button>
+              <button type="button" data-perday="2">1일 2차시</button>
+            </div>
+          </div>
+
+          <label class="scfld scfld--goal">
+            <span class="scfld__label">목표 총 차시</span>
+            <span class="scgoal">
+              <input class="field tnum" type="number" id="calcGoal" min="1" max="99" step="1" inputmode="numeric" aria-label="목표 총 차시">
+              <span class="scgoal__unit">차시</span>
+            </span>
+          </label>
+        </div>
+
+        <!-- 반별 : 보강일 -->
+        <div class="scrow scrow--chips">
+          <span class="scfld__label scfld__label--inline">
+            <svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.6h17M8.2 3v4M15.8 3v4"/><path d="M12 12.6v4.2M9.9 14.7h4.2"/></svg>
+            보강일
+          </span>
+          <div class="scchips" id="calcMakeups"></div>
+          <span class="scchipnote">보강일은 그날 1일 차시 수만큼 차시가 붙습니다</span>
+        </div>
+
+        <div class="scnote" id="calcNote"></div>
+      </section>
+
+      <section class="card scbar" id="calcSummary" hidden></section>
+
+      <section class="card sctable">
+        <div class="sctable__head">
+          <div class="sctable__title">
+            <b>차시표</b>
+            <span id="calcSub">—</span>
+          </div>
+          <div class="sctable__tools">
+            <span class="sctable__legend">
+              <span class="sclegend__i"><span class="scsw scsw--reg"></span>정규</span>
+              <span class="sclegend__i"><span class="scsw scsw--makeup"></span>보강</span>
+            </span>
+            <span class="sceditnote">
+              <svg class="ic ic--sm" viewBox="0 0 24 24"><path d="M15.6 4.6a2.2 2.2 0 0 1 3.1 3.1L8.4 18h-3.1v-3.1Z"/></svg>
+              칸을 누르면 그 차시의 <b>날짜만</b> 바꿀 수 있어요
+            </span>
+            <button class="btn btn--soft scbtn" id="btnCalcXlsx">
+              <svg class="ic ic--sm" viewBox="0 0 24 24"><path d="M12 4.2v11.8M7.6 11.8 12 7.4l4.4 4.4"/><path d="M4.4 15.4v2.6a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-2.6"/></svg>
+              차시표 엑셀 다운로드
+            </button>
+          </div>
+        </div>
+        <div class="sctable__grid scroll" id="calcGrid"></div>
+        <div class="sctable__foot">
+          <span class="sctable__footl">1일 2차시는 같은 날짜가 두 칸 이어지고, 보강 차시는 <b>날짜 순서대로</b> 들어갑니다</span>
+          <span class="sctable__footr" id="calcExcluded">제외된 날 —</span>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===== 달력 · 보강 일정 ===== -->
+    <div class="split" id="schedCalendar" hidden>
+      <section class="card cal">
+        <div class="cal__head">
+          <div class="cal__month">
+            <b id="calMonth">—</b>
+            <span id="calWeek">—</span>
+          </div>
+          <div class="cal__nav">
+            <button class="navbtn" id="calPrev"><svg class="ic" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+            <button class="navbtn" id="calNext"><svg class="ic" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+            <button class="todaybtn" id="calToday">오늘</button>
+          </div>
+        </div>
+
+        <div class="legend">
+          <span class="legend__item"><span class="dot"></span>정규 수업</span>
+          <span class="legend__item"><span class="sw sw--makeup"></span>보강</span>
+          <span class="legend__item"><span class="sw sw--off"></span>휴강</span>
+          <span class="legend__item legend__item--exam"><span class="sw sw--exam"></span>시험</span>
+          <span class="legend__count" id="calLegendCount">—</span>
+        </div>
+
+        <div class="cal__dow">
+          <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+        </div>
+
+        <div class="cal__grid" id="calGrid"></div>
+      </section>
+
+      <aside class="side">
+        <section class="card editor">
+          <div class="editor__head">
+            <b id="editorTitle">차시 · 보강 일정 작성</b>
+            <span class="editor__picked" id="editorPicked">—</span>
+          </div>
+
+          <div class="editor__pick">
+            <label class="fld">
+              <span class="fld__label">과정(반)</span>
+              <select class="field" id="classPick"></select>
+            </label>
+            <span class="editor__picknote" id="classPickNote">—</span>
+          </div>
+
+          <div class="frow">
+            <label class="fld fld--num">
+              <span class="fld__label">차시</span>
+              <select class="field" id="lesNo"></select>
+            </label>
+            <label class="fld">
+              <span class="fld__label">날짜</span>
+              <input class="field" type="date" id="lesDate">
+            </label>
+          </div>
+
+          <div class="fld fld--full">
+            <span class="fld__label">구분</span>
+            <div class="seg" id="lesKind">
+              <button type="button" class="is-active" data-kind="reg">정규 수업</button>
+              <button type="button" class="seg--off" data-kind="off">휴강</button>
+              <button type="button" class="seg--makeup" data-kind="makeup">보강</button>
+            </div>
+          </div>
+
+          <div class="fld fld--full">
+            <span class="fld__label">수업 내용</span>
+            <input class="field" type="text" id="lesContent" placeholder="예: 엑셀 함수와 표 만들기">
+          </div>
+
+          <div class="editor__actions">
+            <button class="btn btn--primary btn--block" id="btnSaveLesson">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 5.4v13.2M5.4 12h13.2"/></svg>
+              일정 등록하기
+            </button>
+            <button class="btn btn--ghost" id="btnCancelEditLesson" hidden>수정 취소</button>
+          </div>
+        </section>
+
+        <section class="card lessons">
+          <div class="lessons__head">
+            <b id="lessonListTitle">일정</b>
+            <span id="lessonListSub">—</span>
+          </div>
+          <ul class="lessons__list scroll" id="lessonList"></ul>
+          <div class="lessons__foot">
+            <span>보강은 <b>정규 차시에 포함되지 않아요</b></span>
+            <span id="lessonFootNote">—</span>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       지도안 · 업무일지
+       ============================================================ -->
+  <main class="page page--plan" id="viewPlan" hidden>
+    <div class="page-head">
+      <div class="page-head__left">
+        <h1>지도안 · 업무일지</h1>
+        <span class="soon-pill">양식 연동 예정</span>
+      </div>
+    </div>
+    <section class="card plancard">
+      <div class="plancard__icon">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M13.5 3.2H7.2a2.4 2.4 0 0 0-2.4 2.4v12.8a2.4 2.4 0 0 0 2.4 2.4h9.6a2.4 2.4 0 0 0 2.4-2.4V8.9Z"/><path d="M13.4 3.3v5.4h5.6M8.6 13.2h6.8M8.6 16.8h4.6"/></svg>
+      </div>
+      <b>학교 양식을 올리면 그 서식에 맞춰 자동으로 작성됩니다</b>
+      <p>지금은 자리만 마련해 두었어요. 대구대명초 지도안 · 업무일지 양식 파일(HWP · DOCX · XLSX)을 주시면 이 탭에서 분기별 차시와 수업 내용이 그대로 채워지도록 연결하겠습니다.</p>
+      <ul class="planlist">
+        <li><span class="tag tag--a">1</span>학교 지도안 양식 업로드 → 차시 · 수업 내용 자동 채우기</li>
+        <li><span class="tag tag--b">2</span>업무일지 양식에 날짜 · 과정 · 출결 요약 자동 정리</li>
+        <li><span class="tag tag--c">3</span>한 번에 인쇄 · PDF로 내려받기</li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<!-- ============================================================
+     공통 모달 · 토스트
+     ============================================================ -->
+<div class="modal" id="modal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal__head">
+      <div class="modal__t">
+        <b id="modalTitle">제목</b>
+        <span id="modalSub"></span>
+      </div>
+      <button class="modal__x" id="modalClose" aria-label="닫기">
+        <svg class="ic" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </div>
+    <div class="modal__body scroll" id="modalBody"></div>
+    <div class="modal__foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div class="toastwrap" id="toasts"></div>
+<input type="file" id="xlsxInput" accept=".xlsx,.xls,.csv" hidden>
+
+<script src="vendor/xlsx.style.min.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/school.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/home.js"></script>
+<script src="js/terms.js"></script>
+<script src="js/students.js"></script>
+<script src="js/schedule.js"></script>
+<script src="js/session_calc.js"></script>
+<script src="js/excel_register.js"></script>
+<script src="js/excel.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

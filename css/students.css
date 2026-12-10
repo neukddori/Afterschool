@@ -1,0 +1,389 @@
+/* ============================================================
+   화면 1 — 등록생 관리
+   ============================================================ */
+
+.page-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 38px;
+}
+.page-head__left { display: flex; align-items: center; gap: 10px; }
+.page-head h1 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  color: var(--ink);
+}
+.count-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  background: var(--indigo-soft);
+  color: var(--indigo-deep);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.count-pill b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.count-pill--gray { background: var(--gray-chip); color: var(--gray-chip-ink); }
+.page-head__desc {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.page-head__desc .ic { width: 13px; height: 13px; color: var(--emerald); }
+.page-head__desc b { color: var(--emerald); font-weight: 700; }
+
+/* ---------- 필터 · 검색 · 엑셀 ---------- */
+.toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  row-gap: 8px;
+}
+.chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; row-gap: 6px; min-width: 0; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+.chip em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+.chip .dot { width: 6px; height: 6px; }
+.chip--a .dot { background: var(--indigo); }
+.chip--b .dot { background: var(--emerald); }
+.chip--c .dot { background: #d7a12a; }
+
+.chip.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(28, 34, 51, .18);
+}
+.chip.is-active em { color: rgba(255, 255, 255, .62); }
+
+.toolbar__spacer { flex: 1 1 auto; }
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 210px;
+}
+.search .ic {
+  position: absolute;
+  left: 11px;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-4);
+  pointer-events: none;
+}
+.search .field { width: 100%; height: 36px; padding-left: 33px; background-color: var(--surface); }
+
+.toolbar__actions { display: flex; align-items: center; gap: 6px; }
+.toolbar__actions .btn { height: 36px; }
+.toolbar__actions .ic { width: 15px; height: 15px; }
+
+/* ---------- 빠른 수기 등록 ---------- */
+.quickadd {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--indigo-line);
+  background:
+    linear-gradient(100deg, rgba(238, 240, 254, .92) 0%, rgba(246, 247, 255, .55) 46%, rgba(233, 248, 242, .5) 100%),
+    var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.quickadd__label { display: flex; align-items: center; gap: 9px; min-width: 166px; }
+.quickadd__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--indigo-line);
+  color: var(--indigo);
+  box-shadow: var(--shadow-xs);
+}
+.quickadd__icon .ic { width: 16px; height: 16px; }
+.quickadd__t { display: flex; flex-direction: column; gap: 0; }
+.quickadd__t b { font-size: 12.5px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.quickadd__t span { font-size: 10.5px; font-weight: 500; color: var(--ink-3); letter-spacing: -0.005em; }
+
+.quickadd__form { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; flex-wrap: wrap; row-gap: 8px; min-width: 0; }
+.quickadd__form .field { height: 36px; min-width: 0; background-color: rgba(255, 255, 255, .92); }
+.quickadd__form .btn { flex: 0 0 auto; }
+.q-name { width: 92px; }
+.q-class { width: 100px; }
+.q-grade { width: 54px; }
+.q-ban { width: 48px; }
+.q-num { width: 56px; }
+.q-tel { width: 124px; }
+.q-place { width: 118px; }
+.q-kind { width: 134px; }
+.q-memo { flex: 1 1 auto; min-width: 96px; }
+.quickadd .btn--primary { height: 36px; padding: 0 15px; }
+
+/* ---------- 명단 표 ---------- */
+.tablecard {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tablecard__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.tablecard__title { display: flex; align-items: center; gap: 8px; }
+.tablecard__title b { font-size: 13.5px; font-weight: 700; letter-spacing: -0.02em; }
+.tablecard__title span { font-size: 11.5px; font-weight: 500; color: var(--ink-4); }
+.tablecard__tools { display: flex; align-items: center; gap: 8px; }
+.sortbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.sortbtn .ic { width: 12px; height: 12px; color: var(--ink-4); }
+
+.roster { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.roster table { table-layout: fixed; }
+.roster thead th {
+  height: 33px;
+  padding: 0 10px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: -0.005em;
+  text-align: left;
+  white-space: nowrap;
+}
+.roster tbody td {
+  height: 44px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roster tbody tr:last-child td { border-bottom: 0; }
+.roster tbody tr:nth-child(even) { background: #fcfbf7; }
+
+.roster .c-no { width: 42px; text-align: center; color: var(--ink-4); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.roster .c-class { width: 88px; }
+.roster .c-name { width: 124px; }
+.roster .c-grade { width: 44px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 12px; }
+.roster .c-ban { width: 40px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 12px; }
+.roster .c-num { width: 46px; text-align: center; color: var(--ink-2); font-size: 12px; }
+.roster .c-place { width: 92px; color: var(--ink-3); font-size: 12px; }
+.roster .c-tel { width: 128px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.roster .c-date { width: 92px; font-variant-numeric: tabular-nums; color: var(--ink-3); font-size: 12px; }
+.roster .c-memo { color: var(--ink-3); font-size: 12px; }
+.roster .c-manage { width: 124px; text-align: right; padding-right: 12px; }
+.roster thead th.c-grade, .roster thead th.c-ban { text-align: center; }
+.roster .c-cert { width: 126px; }
+.roster .c-status { width: 74px; }
+.iconbtn--cert { color: var(--emerald); background: var(--emerald-soft); }
+
+/* 구분 배지 — 신규 / 재수강 */
+.kbadge {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.kbadge--new { background: var(--emerald-soft); color: var(--emerald); }
+.kbadge--retake { background: var(--amber-soft); color: var(--amber); }
+
+.chips.scroll { flex-wrap: wrap; overflow: visible; }
+.chips.scroll::-webkit-scrollbar { height: 0; }
+
+.roster td.c-name b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+.roster td.c-name .newdot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--emerald);
+  margin-left: 5px;
+  vertical-align: 2px;
+}
+.memo--empty { color: var(--ink-4); }
+.memo-flag { color: var(--coral); font-weight: 600; }
+
+.rowacts { display: inline-flex; align-items: center; gap: 2px; }
+.iconbtn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--ink-4);
+  border: 1px solid transparent;
+}
+.iconbtn .ic { width: 14px; height: 14px; }
+.iconbtn--edit { color: var(--indigo); background: var(--indigo-soft); }
+.iconbtn--del { color: var(--ink-3); }
+.iconbtn--retake { color: var(--ink-4); }
+.iconbtn--retake.is-on { color: var(--amber); background: var(--amber-soft); }
+.iconbtn--retake:hover { color: var(--amber); background: var(--amber-soft); }
+
+.tablecard__foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+.footnote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-4);
+}
+.footnote .ic { width: 13px; height: 13px; color: var(--emerald); }
+.pager { display: flex; align-items: center; gap: 3px; }
+.pager button {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.pager button.is-active {
+  background: var(--ink);
+  color: #fff;
+}
+.pager .ic { width: 13px; height: 13px; }
+
+/* ---------- 휴대폰 카드 명단 ---------- */
+.roster-cards { display: none; }
+
+@media (max-width: 560px) {
+  .roster table { display: none; }
+  .roster-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 10px;
+  }
+  .scard {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    padding: 10px 11px 11px;
+  }
+  .scard__top { display: flex; align-items: center; gap: 7px; }
+  .scard__top .tag { height: 21px; font-size: 10.5px; }
+  .scard__name { font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+  .scard__top .statuspill { margin-left: auto; }
+  .scard__meta {
+    margin-top: 3px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .scard__cert { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+  .scard__cert .certchip { height: 24px; font-size: 11px; }
+  .scard__meta--info {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .scard__top .kbadge { margin-left: 0; height: 20px; font-size: 10px; }
+  .scard__acts { display: flex; gap: 6px; margin-top: 10px; }
+  .scard__act {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 42px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .scard__act .ic { width: 14px; height: 14px; }
+  .scard__act--cert { background: var(--emerald-soft); border-color: var(--emerald-line); color: var(--emerald); }
+  .scard__act--retake { color: var(--ink-2); }
+  .scard__act--retake.is-on { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber); }
+  .scard__act--del { flex: 0 0 46px; color: var(--ink-3); }
+}

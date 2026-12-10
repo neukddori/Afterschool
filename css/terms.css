@@ -1,0 +1,144 @@
+/* ============================================================
+   분기 관리 모달 — 분기 목록 · 설정 입력
+   ============================================================ */
+
+.chipbtn--term {
+  border-color: var(--indigo-line);
+  background: linear-gradient(180deg, #f6f7ff 0%, #eef0fe 100%);
+  color: var(--indigo-deep);
+}
+.chipbtn--term .ic { color: var(--indigo); }
+.chipbtn--term:hover { border-color: #c3c8f6; }
+
+.trmwrap { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+
+.trmlist { display: flex; flex-direction: column; gap: 5px; }
+
+.trmrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+.trmrow.is-cur {
+  border-color: var(--indigo-line);
+  background: linear-gradient(180deg, #f7f8ff 0%, var(--indigo-soft) 100%);
+}
+.trmrow__n {
+  flex: 0 0 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.trmrow__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.trmrow__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trmrow__name em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--indigo-deep);
+  background: #fff;
+  border: 1px solid var(--indigo-line);
+  border-radius: var(--r-pill);
+  padding: 1px 7px;
+}
+.trmrow__meta {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trmrow__grades { font-size: 10px; font-weight: 600; color: var(--ink-4); white-space: nowrap; }
+.trmrow .rowacts { opacity: .75; }
+.trmrow:hover .rowacts { opacity: 1; }
+.iconbtn.is-off { opacity: .28; pointer-events: none; }
+
+.trmform {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 13px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.trmgrades { display: flex; flex-wrap: wrap; gap: 6px; }
+.trmgrade { display: flex; align-items: center; gap: 5px; flex: 1 1 118px; min-width: 0; }
+.trmgrade i {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.trmgrade .field { height: 32px; font-size: 12px; flex: 1 1 auto; min-width: 0; }
+
+.trmmonths { max-height: 230px; overflow: auto; border: 1px solid var(--line-soft); border-radius: 10px; }
+.trmmonths table { font-size: 11.5px; }
+.trmmonths thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-3);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+  padding: 5px 6px;
+  white-space: nowrap;
+  z-index: 1;
+}
+.trmmonths tbody th {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-2);
+  white-space: nowrap;
+  text-align: left;
+}
+.trmmonths td { padding: 2px 3px; }
+.trmmonths td .field {
+  height: 30px;
+  width: 100%;
+  min-width: 54px;
+  font-size: 12px;
+  padding: 0 7px;
+  text-align: right;
+}
+.trmmonths__sum {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: 8px !important;
+}
+
+@media (max-width: 900px) {
+  .trmrow { padding: 9px 10px; }
+  .trmrow__meta { white-space: normal; }
+  .trmrow__grades { display: none; }
+  .trmform { padding: 11px 10px 12px; }
+  .trmgrade { flex: 1 1 46%; }
+  .trmgrade .field { height: 40px; font-size: 13.5px; }
+  .trmmonths td .field { height: 38px; font-size: 13px; }
+  #modal .trmform .mrow { flex-wrap: wrap; }
+}
