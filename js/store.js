@@ -936,22 +936,23 @@ const Store = (function () {
     return out;
   }
 
-  /* 선택한 학생을 다른 분기로 등록(이월) — 재수강 표시 · 새 등록일 */
+  /* 선택한 학생을 다른 분기로 등록(이월) — 재수강 표시 · 새 등록일
+     · 중복 판정은 '이름 + 번호 + 과정(반)' 기준이다. 두 과정을 듣는(이중수강) 학생은
+       과정마다 따로 이월되어 두 과정 모두 다음 분기에 등록된다. */
   function enrollToTerm(opts) {
     const o = opts || {};
     const toTerm = o.toTerm || nextTerm(term);
     const regDate = o.reg_date || D.todayISO();
     const items = Array.isArray(o.items) ? o.items : [];
     const exist = students(toTerm);
-    const seen = new Set(exist.map(s => s.name + '|' + digits(s.phone)));
-    const seenName = new Set(exist.map(s => s.name + '|' + s.class_name));
+    const seen = new Set(exist.map(s => s.name + '|' + digits(s.phone) + '|' + s.class_name));
     const out = { added: 0, skipped: [], term: toTerm };
     items.forEach(it => {
       const src = db.students.find(s => s.id === (it && it.id));
       if (!src) return;
       const clsName = it.class_name || src.class_name;
-      const key = src.name + '|' + digits(src.phone);
-      if (seen.has(key) || (!digits(src.phone) && seenName.has(src.name + '|' + clsName))) {
+      const key = src.name + '|' + digits(src.phone) + '|' + clsName;
+      if (seen.has(key)) {
         out.skipped.push(src.name);
         return;
       }
@@ -964,32 +965,40 @@ const Store = (function () {
         sib: info.sib, dbl: info.dbl, rereg: info.rereg, adv: info.adv, note: info.note
       });
       seen.add(key);
-      seenName.add(src.name + '|' + clsName);
       out.added++;
     });
     return out;
   }
+
+  /* 지난 분기 명단을 이번 분기로 복사 — 과정(반)까지 같을 때만 이미 등록으로 본다.
+     이중수강 학생은 두 과정 모두 넘어오고, 자격증 기록은 그 학생 첫 줄에만 한 번 복사한다. */
   function copyFromPrevious() {
     const prev = previousTerm(term);
     if (!prev) return { added: 0, prev: null };
     const src = students(prev);
     if (!src.length) return { added: 0, prev };
-    const exist = new Set(students(term).map(s => (s.name + '|' + digits(s.phone))));
+    const exist = new Set(students(term).map(s => (s.name + '|' + digits(s.phone) + '|' + s.class_name)));
+    const certCopied = new Set();
     let added = 0;
     src.forEach(s => {
-      const key = s.name + '|' + digits(s.phone);
+      const clsName = findClass(s.class_name, term) ? s.class_name : (classes()[0] || {}).name;
+      const key = s.name + '|' + digits(s.phone) + '|' + clsName;
       if (exist.has(key)) return;
       const info = studentInfo(s);
       const row = addStudent({
         name: s.name, phone: s.phone, memo: info.memo,
         grade: info.grade, ban: info.ban, no: info.no, place: info.place, kind: 'retake',
         sib: info.sib, dbl: info.dbl, rereg: info.rereg, adv: info.adv, note: info.note,
-        class_name: findClass(s.class_name, term) ? s.class_name : (classes()[0] || {}).name,
+        class_name: clsName,
         reg_date: D.todayISO(), status: 'active'
       });
-      certsOf(s.id).forEach(c => addCert({
-        student_id: row.id, subject: c.subject, grade: c.grade, acquired_on: c.acquired_on, status: c.status
-      }));
+      const pkey = s.name + '|' + digits(s.phone);
+      if (!certCopied.has(pkey)) {
+        certCopied.add(pkey);
+        certsOf(s.id).forEach(c => addCert({
+          student_id: row.id, subject: c.subject, grade: c.grade, acquired_on: c.acquired_on, status: c.status
+        }));
+      }
       exist.add(key);
       added++;
     });
@@ -1101,7 +1110,7 @@ const Store = (function () {
     return a.class_name === b.class_name;
   }
 
-  /* 이 학생이 다음 분기에 등록되어 있는지 */
+  /* 이 학생이 다음 분기에 등록되어 있는지 — 과정(반)까지 같아야 그 줄로 본다 */
   function nextEnrollmentOf(src) {
     if (!src) return { term: null, label: '', row: null };
     const to = autoNextTerm(src.term || term);
@@ -1110,7 +1119,7 @@ const Store = (function () {
       if (t.id === src.id) return false;
       const i = studentInfo(t);
       if (i.link && i.link === src.id) return true;
-      return samePerson(t, src);
+      return t.class_name === src.class_name && samePerson(t, src);
     });
     return { term: to.key, label: autoNextLabel(to), row: row || null };
   }

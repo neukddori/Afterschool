@@ -165,6 +165,7 @@ const App = (function () {
     Students.state.filterClass = 'all';
     Students.state.status = 'all';
     Students.state.search = '';
+    Students.state.doubleOnly = false;
     Students.state.page = 1;
     const sf = $('studentSearch');
     if (sf) sf.value = '';
@@ -222,6 +223,7 @@ const App = (function () {
       Store.setTerm(e.target.value);
       Students.state.page = 1;
       Students.state.filterClass = 'all';
+      Students.state.doubleOnly = false;
       Schedule.state.editingId = null;
       Schedule.resetEditor();
       buildTermSelect();

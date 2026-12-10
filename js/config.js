@@ -3,7 +3,7 @@
    ============================================================ */
 window.APP_CONFIG = {
   appName: '방과후 컴퓨터 교실 관리',
-  version: '1.5.2',
+  version: '1.5.3',
 
   /* 성희 님 Supabase 프로젝트 (neukddori's Project) */
   supabaseUrl: 'https://eufusduqrzgejwvkxlxh.supabase.co',

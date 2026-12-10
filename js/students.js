@@ -10,6 +10,7 @@ const Students = (function () {
     status: 'all',
     search: '',
     sort: 'recent',     // recent | name | class
+    doubleOnly: false,  // 이중수강생만 보기
     page: 1,
     pageSize: 8
   };
@@ -26,6 +27,11 @@ const Students = (function () {
     let list = Store.students();
     if (state.filterClass !== 'all') list = list.filter(s => s.class_name === state.filterClass);
     if (state.status !== 'all') list = list.filter(s => (s.status === 'cancel') === (state.status === 'cancel'));
+    /* 이중수강 토글 — 반을 고른 상태면 그 반 안의 이중수강생만 걸러진다 */
+    if (state.doubleOnly) {
+      const dblMap = Store.doubleMap();
+      list = list.filter(s => Store.doubleOf(s, dblMap).on);
+    }
     const q = state.search.trim();
     if (q) {
       const dq = digits(q);
@@ -57,6 +63,21 @@ const Students = (function () {
         <span class="dot"></span>${esc(c.name)} <em>${n}</em></button>`;
     });
     box.innerHTML = html;
+    renderDoubleChip(studs);
+  }
+
+  /* 이중수강 필터 칩 — 지금 고른 반 안의 이중수강생 수를 함께 보여 준다 */
+  function renderDoubleChip(studs) {
+    const btn = $('doubleFilterBtn');
+    if (!btn) return;
+    const dblMap = Store.doubleMap();
+    const base = (studs || Store.students()).filter(s => state.filterClass === 'all' || s.class_name === state.filterClass);
+    const n = base.filter(s => Store.doubleOf(s, dblMap).on).length;
+    const em = $('doubleCount');
+    if (em) em.textContent = n;
+    btn.classList.toggle('is-active', state.doubleOnly);
+    btn.classList.toggle('is-quiet', !n && !state.doubleOnly);
+    if (btn.setAttribute) btn.setAttribute('aria-pressed', state.doubleOnly ? 'true' : 'false');
   }
 
   /* 이중수강 배지 — 같은 학생이 다른 과정에도 등록되어 있거나 수동으로 '이중수강'을 적었을 때 */
@@ -148,6 +169,23 @@ const Students = (function () {
     return { on, label };
   }
 
+  /* 목록이 비었을 때 — 필터 때문에 비었는지, 정말 등록생이 없는지 구분해서 알린다 */
+  let emptyDefault = '';
+  function paintEmpty() {
+    const box = $('rosterEmpty');
+    if (!emptyDefault) emptyDefault = box.innerHTML;
+    const narrowed = state.doubleOnly || !!state.search.trim() || state.filterClass !== 'all' || state.status !== 'all';
+    if (narrowed) {
+      box.innerHTML = `<b>조건에 맞는 등록생이 없습니다</b>
+        <span>${state.doubleOnly
+          ? '이중수강으로 표시된 등록생이 없습니다. 다른 반을 고르거나 필터를 끄면 전체 명단이 보입니다.'
+          : '검색어나 필터를 바꿔 보세요.'}</span>
+        <button class="btn btn--soft" id="btnClearFilters" style="margin-top:8px;height:32px">필터 해제</button>`;
+    } else if (emptyDefault) {
+      box.innerHTML = emptyDefault;
+    }
+  }
+
   /* ---------- 명단 ---------- */
   function renderRoster() {
     const list = filtered();
@@ -165,6 +203,7 @@ const Students = (function () {
     if (!rows.length) {
       body.innerHTML = '';
       $('rosterCards').innerHTML = '';
+      paintEmpty();
       empty.hidden = false;
       $('pager').innerHTML = '';
       return;
@@ -635,8 +674,28 @@ const Students = (function () {
      ============================================================ */
   function bind() {
     document.addEventListener('click', async e => {
+      /* 이중수강 필터 토글 */
+      if (e.target.closest('#doubleFilterBtn')) {
+        state.doubleOnly = !state.doubleOnly;
+        state.page = 1;
+        render();
+        return;
+      }
+
+      if (e.target.closest('#btnClearFilters')) {
+        state.doubleOnly = false;
+        state.filterClass = 'all';
+        state.status = 'all';
+        state.search = '';
+        if ($('studentSearch')) $('studentSearch').value = '';
+        if ($('statusFilter')) $('statusFilter').value = 'all';
+        state.page = 1;
+        render();
+        return;
+      }
+
       const chip = e.target.closest('#classChips .chip');
-      if (chip) { state.filterClass = chip.dataset.cls; state.page = 1; render(); return; }
+      if (chip && chip.dataset.cls) { state.filterClass = chip.dataset.cls; state.page = 1; render(); return; }
 
       const pageBtn = e.target.closest('#pager button');
       if (pageBtn && !pageBtn.disabled) {
@@ -744,8 +803,14 @@ const Students = (function () {
       const same = list.find(c => c.name === s.class_name);
       return (same || list[0] || {}).name || '';
     };
-    const alreadyIn = s => Store.students(toTerm).some(t =>
-      t.name === s.name && (digits(t.phone) === digits(s.phone) || !digits(s.phone)));
+    /* 이미 그 분기의 같은 과정(반)에 올라가 있으면 건너뛴다 —
+       두 과정을 듣는 학생은 과정마다 따로 보여 주고 따로 이월한다 */
+    const alreadyIn = s => {
+      const target = map[s.id] || classFor(s);
+      const p = digits(s.phone);
+      return Store.students(toTerm).some(t =>
+        t.class_name === target && t.name === s.name && (!p || digits(t.phone) === p));
+    };
 
     const map = {};
     pool.forEach(s => { map[s.id] = classFor(s); });

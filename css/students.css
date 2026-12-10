@@ -88,6 +88,20 @@
 }
 .chip.is-active em { color: rgba(255, 255, 255, .62); }
 
+/* 이중수강 필터 — 반 칩과 구분되는 인디고 토글 */
+.chip--double .dot { background: var(--indigo); }
+.chip--double em { color: var(--indigo-deep); }
+.chip--double.is-active {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  box-shadow: 0 2px 6px rgba(72, 92, 220, .28);
+}
+.chip--double.is-active em { color: rgba(255, 255, 255, .78); }
+.chip--double.is-active .dot { background: #fff; }
+.chip--double.is-quiet { color: var(--ink-4); }
+.chip--double.is-quiet em { color: var(--ink-4); }
+.chip--double.is-quiet .dot { background: var(--ink-4); }
+
 .toolbar__spacer { flex: 1 1 auto; }
 
 .search {
