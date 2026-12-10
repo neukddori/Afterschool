@@ -451,15 +451,22 @@ const SmsRegister = (function () {
       go.disabled = !ready;
     }
 
-    /* 표를 다시 그리고, 고치던 칸에 커서를 돌려놓는다 */
-    function repaintAt(rowId, field) {
-      paint();
-      const el = box.querySelector(`[data-row="${rowId}"] [data-f="${field}"]`);
-      if (el) {
-        el.focus();
-        try { el.setSelectionRange(el.value.length, el.value.length); } catch (err) { /* 숫자칸 등 */ }
+    /* 표를 다시 그리지 않고 그 줄의 '중복' 표시만 바꾼다 (한글 입력 중 커서가 끊기지 않게) */
+    function markDup(rowEl, dup) {
+      rowEl.classList.toggle('is-dup', dup);
+      const flags = rowEl.querySelector('.smsrow__flags');
+      let badge = rowEl.querySelector('.smsbadge--dup');
+      if (badge) {
+        badge.hidden = !dup;
+      } else if (dup && flags) {
+        badge = document.createElement('span');
+        badge.className = 'smsbadge smsbadge--dup';
+        badge.title = '이 분기 명단에 같은 이름이 이미 있습니다';
+        badge.textContent = '중복';
+        flags.insertBefore(badge, flags.firstChild);
       }
-      recount();
+      const cb = rowEl.querySelector('[data-f="sel"]');
+      if (cb) cb.checked = !dup;
     }
 
     box.addEventListener('input', e => {
@@ -476,8 +483,7 @@ const SmsRegister = (function () {
         if (nextDup !== r.dup) {
           r.dup = nextDup;
           r.sel = !nextDup;          // 이름을 고쳐 중복이 풀리면 바로 등록 대상으로
-          repaintAt(r.id, k);
-          return;
+          markDup(rowEl, nextDup);
         }
       }
       recount();
