@@ -434,23 +434,32 @@ const Excel = (function () {
   }
 
   /* ---------- 차시표 다운로드 (지금 반 + 전체 반) ---------- */
-  function downloadSessions() {
-    if (!window.XLSX) { UI.toast('엑셀 기능을 불러오지 못했습니다.', 'err'); return; }
-    if (typeof SessionCalc === 'undefined') { UI.toast('차시 계산기를 먼저 열어 주세요.', 'warn'); return; }
+  function numText(n) {
+    const v = Math.round(Number(n) * 10) / 10;
+    return Number.isInteger(v) ? String(v) : String(v);
+  }
 
-    const snap = SessionCalc.snapshot();
-    if (!snap || !snap.current) {
-      UI.toast('차시표가 아직 없습니다. 기간·요일을 넣고 [차시 자동 계산하기]를 눌러 주세요.', 'warn');
-      return;
-    }
+  function segOfDate(segs, date) {
+    const list = segs || [];
+    if (!list.length || !date) return null;
+    const hit = list.find(g => date >= g.from && date <= g.to);
+    if (hit) return hit;
+    return date < list[0].from ? list[0] : list[list.length - 1];
+  }
+
+  /* 차시표 한 벌 (다운로드 버튼 · 시험에서 같이 쓴다) — 4주 구간 요약 포함 */
+  function sessionsBook(snap) {
+    snap = snap || SessionCalc.snapshot();
+    if (!snap || !snap.current) return null;
 
     const cur = snap.current;
     const spanText = snap.start && snap.end ? `${snap.start} ~ ${snap.end}` : '—';
     const offText = (snap.offs || []).length
       ? snap.offs.map(o => `${D.md2(o.date)}${o.label ? ' ' + o.label : ''}`).join(', ')
       : '없음';
+    const segs = cur.segments || [];
 
-    /* 1) 지금 반 차시표 (세로) */
+    /* 1) 지금 반 차시표 (세로) — 위에 4주 구간 요약 */
     const r1 = [
       [`${schoolTag()} · ${cur.name} 차시표`],
       [],
@@ -459,23 +468,38 @@ const Excel = (function () {
       ['1일 차시', `${cur.perDay}차시`],
       ['목표', `${cur.goal}차시`, '합계', `${cur.stat.total}차시`, '정규', `${cur.stat.reg}차시`, '보강', `${cur.stat.mk}차시`],
       ['휴강일', offText],
-      [],
-      ['차시', '날짜', '요일', '수업 시간', '구분', '월']
+      ['4주 기준', segs.length ? `시작일부터 4주(28일)씩 · 4주 ${numText(cur.segPer)}차시 (목표 ${cur.goal} ÷ ${segs.length}구간)` : '—']
     ];
+    if (segs.length) {
+      r1.push([]);
+      r1.push(['4주 구간', '기간', '차시', '정규', '보강', '4주 기준', '판정']);
+      segs.forEach(g => r1.push([
+        g.label,
+        `${D.md2(g.from)}~${D.md2(g.to)}`,
+        g.n, g.reg, g.mk,
+        `${numText(cur.segPer)}차시`,
+        g.ok ? '충족' : `${numText(g.gap)}차시 부족`
+      ]));
+    }
+    r1.push([]);
+    const headRow = r1.length;
+    r1.push(['차시', '날짜', '요일', '수업 시간', '구분', '월', '4주 구간']);
     cur.sessions.forEach((x, i) => {
       const t = (cur.times && cur.times[i]) || { s: '', e: '' };
-      r1.push([`${x.no}차시`, x.date, D.dowName(x.date), `${t.s}–${t.e}`, x.makeup ? '보강' : '정규', `${Number(x.date.slice(5, 7))}월`]);
+      const g = segOfDate(segs, x.date);
+      r1.push([`${x.no}차시`, x.date, D.dowName(x.date), `${t.s}–${t.e}`, x.makeup ? '보강' : '정규',
+        `${Number(x.date.slice(5, 7))}월`, g ? g.label : '']);
     });
     const ws1 = XLSX.utils.aoa_to_sheet(r1);
-    ws1['!cols'] = [{ wch: 20 }, { wch: 24 }, { wch: 8 }, { wch: 15 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 8 }];
-    ws1['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 8, c: 0 }, e: { r: r1.length - 1, c: 5 } }) };
+    ws1['!cols'] = [{ wch: 20 }, { wch: 24 }, { wch: 8 }, { wch: 15 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 10 }];
+    ws1['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: headRow, c: 0 }, e: { r: r1.length - 1, c: 6 } }) };
 
-    /* 2) 전체 반 차시표 (가로) */
+    /* 2) 전체 반 차시표 (가로) — 목표 아래에 4주 구간별 차시 수 */
     const clsList = snap.classes || [];
     const max = clsList.reduce((n, c) => Math.max(n, c.sessions.length), 0);
     const r2 = [
       [`${schoolTag()} · ${snap.termLabel} 차시표 · 전체 ${clsList.length}개 반`],
-      [`교육기간 ${spanText}`],
+      [`교육기간 ${spanText} · 4주(28일) 기준`],
       []
     ];
     r2.push(['차시'].concat(clsList.map(c => c.name)));
@@ -483,6 +507,17 @@ const Excel = (function () {
     r2.push(['수업 시간'].concat(clsList.map(c => c.time || '')));
     r2.push(['1일 차시'].concat(clsList.map(c => `${c.perDay}차시`)));
     r2.push(['목표'].concat(clsList.map(c => `${c.goal}차시 (${c.stat.total})`)));
+    r2.push(['4주 기준'].concat(clsList.map(c => `${numText(c.segPer)}차시`)));
+    const segMax = clsList.reduce((n, c) => Math.max(n, (c.segments || []).length), 0);
+    for (let i = 0; i < segMax; i++) {
+      const first = clsList.find(c => (c.segments || [])[i]);
+      const lab = first ? first.segments[i].label : `${i * 4 + 1}~${i * 4 + 4}주`;
+      r2.push([`${lab} 차시`].concat(clsList.map(c => {
+        const g = (c.segments || [])[i];
+        if (!g) return '';
+        return `${g.n}차시${g.ok ? '' : ` (${numText(g.gap)} 부족)`}`;
+      })));
+    }
     for (let i = 1; i <= max; i++) {
       r2.push([`${i}차시`].concat(clsList.map(c => {
         const x = c.sessions[i - 1];
@@ -493,8 +528,20 @@ const Excel = (function () {
     ws2['!cols'] = [{ wch: 11 }].concat(clsList.map(() => ({ wch: 17 })));
     ws2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(1, clsList.length) } }];
 
-    /* 3) 월별 요약 */
-    const r3 = [['과정', '월', '차시', '정규', '보강']];
+    /* 3) 4주 구간 요약 — 시작일 기준 28일씩 · 4주 8차시 판정 */
+    const r3 = [['과정', '4주 구간', '기간', '차시', '정규', '보강', '4주 기준', '판정']];
+    clsList.forEach(c => {
+      (c.segments || []).forEach(g => r3.push([
+        c.name, g.label, `${D.md2(g.from)}~${D.md2(g.to)}`,
+        g.n, g.reg, g.mk, `${numText(c.segPer)}차시`,
+        g.ok ? '충족' : `${numText(g.gap)}차시 부족`
+      ]));
+    });
+    const ws3 = XLSX.utils.aoa_to_sheet(r3);
+    ws3['!cols'] = [{ wch: 14 }, { wch: 10 }, { wch: 15 }, { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 10 }, { wch: 13 }];
+
+    /* 4) 월별 요약 */
+    const r4 = [['과정', '월', '차시', '정규', '보강']];
     clsList.forEach(c => {
       const ms = [];
       c.sessions.forEach(x => {
@@ -503,40 +550,57 @@ const Excel = (function () {
         if (!m) { m = { k: key, n: 0, reg: 0, mk: 0 }; ms.push(m); }
         m.n++; if (x.makeup) m.mk++; else m.reg++;
       });
-      ms.forEach(m => r3.push([c.name, m.k, m.n, m.reg, m.mk]));
+      ms.forEach(m => r4.push([c.name, m.k, m.n, m.reg, m.mk]));
     });
-    const ws3 = XLSX.utils.aoa_to_sheet(r3);
-    ws3['!cols'] = [{ wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }];
+    const ws4 = XLSX.utils.aoa_to_sheet(r4);
+    ws4['!cols'] = [{ wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }];
 
-    /* 4) 계산 조건 */
-    const r4 = [
+    /* 5) 계산 조건 */
+    const r5 = [
       ['구분', '값'],
       ['교육기간 (분기 공통)', spanText],
       ['휴강일 (분기 공통)', offText],
+      ['4주 구간 기준', '수업 시작일부터 28일씩 · 마지막 1주 미만은 앞 구간에 합침 · 4주 목표 = 목표 차시 ÷ 구간 수'],
       [],
       ['과정', '수업 요일', '수업 시간', '1일 차시', '목표 차시', '보강일', '합계', '상태']
     ];
     clsList.forEach(c => {
-      r4.push([
+      r5.push([
         c.name, c.days, c.time || '', `${c.perDay}차시`, `${c.goal}차시`,
         c.makeups.length ? c.makeups.map(m => D.md2(m)).join(', ') : '없음',
         `${c.stat.total}차시`,
         c.stat.diff === 0 ? '목표 충족' : c.stat.diff < 0 ? `${-c.stat.diff}차시 부족` : `${c.stat.diff}차시 초과`
       ]);
     });
-    const ws4 = XLSX.utils.aoa_to_sheet(r4);
-    ws4['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 24 }, { wch: 10 }, { wch: 10 }, { wch: 26 }, { wch: 10 }, { wch: 12 }];
+    const ws5 = XLSX.utils.aoa_to_sheet(r5);
+    ws5['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 24 }, { wch: 10 }, { wch: 10 }, { wch: 26 }, { wch: 10 }, { wch: 12 }];
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws1, '차시표');
     XLSX.utils.book_append_sheet(wb, ws2, '전체 반 차시표');
-    XLSX.utils.book_append_sheet(wb, ws3, '월별 요약');
-    XLSX.utils.book_append_sheet(wb, ws4, '계산 조건');
+    XLSX.utils.book_append_sheet(wb, ws3, '4주 구간 요약');
+    XLSX.utils.book_append_sheet(wb, ws4, '월별 요약');
+    XLSX.utils.book_append_sheet(wb, ws5, '계산 조건');
 
     const name = `방과후_${schoolTag()}_${Store.termShort(snap.term)}_차시표_${snap.today}.xlsx`;
-    XLSX.writeFile(wb, name);
-    UI.toast(`${name} 내려받기 시작`, 'ok');
+    return { wb, name, snap };
   }
 
-  return { pick, bind, download, buildBook, importFile, importWorkbook, downloadSessions };
+  function downloadSessions() {
+    if (!window.XLSX) { UI.toast('엑셀 기능을 불러오지 못했습니다.', 'err'); return; }
+    if (typeof SessionCalc === 'undefined') { UI.toast('차시 계산기를 먼저 열어 주세요.', 'warn'); return; }
+
+    const snap = SessionCalc.snapshot();
+    if (!snap || !snap.current) {
+      UI.toast('차시표가 아직 없습니다. 기간·요일을 넣고 [차시 자동 계산하기]를 눌러 주세요.', 'warn');
+      return;
+    }
+
+    const built = sessionsBook(snap);
+    XLSX.writeFile(built.wb, built.name);
+    UI.toast(`${built.name} 내려받기 시작`, 'ok');
+    return built;
+  }
+
+  return { pick, bind, download, buildBook, importFile, importWorkbook, downloadSessions, sessionsBook };
 })();

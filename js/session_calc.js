@@ -10,6 +10,7 @@ const SessionCalc = (function () {
   let view = 'calc';     // calc | calendar
   let cls = null;        // 선택한 과정(반) 이름
   let lastAt = 0;        // 마지막으로 [차시 자동 계산하기]를 누른 시각
+  let mode = 'weeks';    // weeks(4주씩) | months(월별) — p.segMode 에 저장
 
   /* ------------------------------------------------------------
      반 · 설정
@@ -171,6 +172,101 @@ const SessionCalc = (function () {
   }
 
   /* ------------------------------------------------------------
+     4주(28일) 구간 — 수업 시작일 기준
+       · 1구간 1~4주, 2구간 5~8주, 3구간 9~12주 … 28일씩
+       · 마지막에 남는 날이 1주(7일) 미만이면 앞 구간에 합친다
+         → 12/01~02/28(90일)처럼 12주보다 며칠 긴 분기도 3구간으로 딱 떨어진다
+     ------------------------------------------------------------ */
+  const SEG_DAYS = 28;   // 4주
+  const SEG_MIN = 7;     // 1주 미만 꼬리는 앞 구간에 붙인다
+
+  function numText(n) {
+    const v = Math.round(Number(n) * 10) / 10;
+    return Number.isInteger(v) ? String(v) : String(v);
+  }
+
+  function weekSegments(p) {
+    const out = [];
+    if (!p || !p.start || !p.end || p.end < p.start) return out;
+    const total = D.diff(p.start, p.end) + 1;   // 시작일 포함 일수
+    const cuts = [];
+    for (let a = 0; a < total; a += SEG_DAYS) {
+      cuts.push({ a, b: Math.min(a + SEG_DAYS - 1, total - 1) });
+    }
+    if (cuts.length > 1) {
+      const last = cuts[cuts.length - 1];
+      if (last.b - last.a + 1 < SEG_MIN) {
+        cuts.pop();
+        cuts[cuts.length - 1].b = total - 1;
+      }
+    }
+    cuts.forEach((c, i) => out.push({
+      key: 'w' + (i + 1),
+      idx: i + 1,
+      label: `${i * 4 + 1}~${i * 4 + 4}주`,
+      from: D.addDays(p.start, c.a),
+      to: D.addDays(p.start, c.b),
+      days: c.b - c.a + 1,
+      n: 0, reg: 0, mk: 0
+    }));
+    return out;
+  }
+
+  /* 구간별 차시 수 + 4주 기준(목표 ÷ 구간 수) 판정 */
+  function segmentsOf(p, goal, sessions) {
+    const segs = weekSegments(p);
+    segs.forEach(g => { g.n = 0; g.reg = 0; g.mk = 0; });
+    (sessions || []).forEach(x => {
+      const g = segOf(segs, x.date);
+      if (!g) return;
+      g.n++;
+      if (x.makeup) g.mk++; else g.reg++;
+    });
+    const per = segs.length ? Number(goal) / segs.length : 0;
+    segs.forEach(g => {
+      g.target = per;
+      g.ok = g.n >= per - 1e-9;
+      g.gap = Math.round((per - g.n) * 10) / 10;
+    });
+    return { segs, per };
+  }
+
+  /* 날짜가 속한 구간 — 기간 밖으로 옮긴 차시는 가까운 끝 구간에 넣는다 */
+  function segOf(segs, date) {
+    if (!segs.length || !date) return null;
+    const hit = segs.find(z => date >= z.from && date <= z.to);
+    if (hit) return hit;
+    return date < segs[0].from ? segs[0] : segs[segs.length - 1];
+  }
+
+  function monthGroups(sessions) {
+    const groups = [];
+    sessions.forEach(x => {
+      const key = (x.date || '').slice(0, 7);
+      let g = groups.find(z => z.key === key);
+      if (!g) {
+        const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7));
+        g = { key, label: `${m}월`, from: `${key}-01`, to: D.iso(new Date(y, m, 0)), items: [] };
+        groups.push(g);
+      }
+      g.items.push(x);
+    });
+    return groups.sort((a, b) => a.key.localeCompare(b.key));
+  }
+
+  /* 차시표 그리드 묶음 — weeks 면 4주 구간, months 면 달력 월 */
+  function gridGroups(p, sessions) {
+    if (mode === 'months') return monthGroups(sessions);
+    const segs = weekSegments(p);
+    segs.forEach(g => { g.items = []; });
+    sessions.forEach(x => {
+      const g = segOf(segs, x.date);
+      if (g) g.items.push(x);
+    });
+    return segs;
+  }
+
+  /* ------------------------------------------------------------
      화면 — 조건
      ------------------------------------------------------------ */
   function setVal(el, v) {
@@ -300,7 +396,7 @@ const SessionCalc = (function () {
   /* ------------------------------------------------------------
      화면 — 요약 · 차시표
      ------------------------------------------------------------ */
-  function paintSummary(s, built) {
+  function paintSummary(p, s, built) {
     const box = $('calcSummary');
     if (!built.ok || !built.sessions.length) {
       box.innerHTML = '';
@@ -309,14 +405,54 @@ const SessionCalc = (function () {
     }
     box.hidden = false;
     const st = statOf(s, built);
-    const ms = monthsOf(built.sessions);
-    const per = ms.length && st.goal % ms.length === 0 ? st.goal / ms.length : 0;
 
     const pill = st.diff === 0
       ? '<span class="scok"><svg class="ic ic--sm" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>목표 충족</span>'
       : st.diff < 0
         ? `<span class="scok scok--warn">${-st.diff}차시 부족</span>`
         : `<span class="scok scok--warn">+${st.diff}차시 초과</span>`;
+
+    const toggle = `<span class="scmode" id="calcSegMode" role="group" aria-label="차시 묶기 기준">
+        <button type="button" data-seg="weeks" class="${mode === 'weeks' ? 'is-active' : ''}">4주씩</button>
+        <button type="button" data-seg="months" class="${mode === 'months' ? 'is-active' : ''}">월별</button>
+      </span>`;
+
+    let label = '';
+    let chips = '';
+    let hint = '';
+
+    if (mode === 'weeks') {
+      /* 시작일 기준 28일씩 — 목표를 구간 수로 나눠 4주 목표 차시를 만든다 (예: 24 ÷ 3 = 8차시) */
+      const { segs, per } = segmentsOf(p, st.goal, built.sessions);
+      label = `4주 <b>${numText(per)}차시</b> 기준`;
+      chips = segs.map(g => `
+          <span class="scmo ${g.ok ? 'is-ok' : 'is-low'}" title="${esc(g.label)} ${esc(D.md2(g.from))}~${esc(D.md2(g.to))} · ${g.n}차시 / 4주 기준 ${numText(per)}차시">
+            <span class="scmo__m">${esc(g.label)}</span>
+            <span class="scmo__r tnum">${esc(D.md2(g.from))}~${esc(D.md2(g.to))}</span>
+            <span class="scmo__v tnum">${g.n}<i>차시</i></span>
+            ${g.ok
+          ? '<svg class="ic ic--sm scmo__ck" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>'
+          : `<span class="scmo__gap">-${numText(g.gap)}차시</span>`}
+          </span>`).join('');
+      /* 주 1일·1일 2차시 반은 4주 최대치가 기준보다 작다 — 왜 부족한지 한 줄로 알려 준다 */
+      const cap = s.dows.length * s.perDay * 4;
+      if (cap < per - 1e-9) {
+        hint = `<span class="scbar__hint">주 ${s.dows.length}일${s.perDay > 1 ? ` · 1일 ${s.perDay}차시` : ''} 수업이라 4주에 최대 ${cap}차시 — 목표를 ${cap * segs.length}차시로 두면 구간마다 맞습니다</span>`;
+      }
+    } else {
+      const ms = monthsOf(built.sessions);
+      const per = ms.length && st.goal % ms.length === 0 ? st.goal / ms.length : 0;
+      label = per ? `1달 <b>${per}차시</b> 기준` : '월별 차시';
+      chips = ms.map(m => {
+        const good = per ? m.n >= per : true;
+        return `<span class="scmo ${good ? 'is-ok' : 'is-low'}">
+            <span class="scmo__m">${m.label}</span>
+            <span class="scmo__v tnum">${m.n}<i>차시</i></span>
+            <span class="scmo__d">정규 ${m.reg}${m.mk ? ` · <em>보강 +${m.mk}</em>` : ''}</span>
+            ${good ? '<svg class="ic ic--sm scmo__ck" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>' : ''}
+          </span>`;
+      }).join('');
+    }
 
     setHtml(box, `
       <div class="scbar__stats">
@@ -329,16 +465,10 @@ const SessionCalc = (function () {
         <div class="scstat scstat--sum"><span class="scstat__k">합계</span><b class="scstat__v tnum">${st.total}</b><span class="scstat__u">차시</span>${pill}</div>
       </div>
       <div class="scbar__months">
-        <span class="scbar__mlabel">${per ? `1달 <b>${per}차시</b> 기준` : '월별 차시'}</span>
-        ${ms.map(m => {
-          const good = per ? m.n >= per : true;
-          return `<span class="scmo ${good ? 'is-ok' : 'is-low'}">
-            <span class="scmo__m">${m.label}</span>
-            <span class="scmo__v tnum">${m.n}<i>차시</i></span>
-            <span class="scmo__d">정규 ${m.reg}${m.mk ? ` · <em>보강 +${m.mk}</em>` : ''}</span>
-            ${good ? '<svg class="ic ic--sm scmo__ck" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>' : ''}
-          </span>`;
-        }).join('')}
+        ${toggle}
+        <span class="scbar__mlabel">${label}</span>
+        ${chips}
+        ${hint}
       </div>`);
   }
 
@@ -374,23 +504,14 @@ const SessionCalc = (function () {
       return;
     }
 
-    /* 월별로 묶고, 칸은 그 안에서 자동으로 줄바꿈 (데스크톱 8열 / 태블릿 5열 / 폰 3열) */
-    const groups = [];
-    built.sessions.forEach(x => {
-      const key = (x.date || '').slice(0, 7);
-      let g = groups.find(z => z.key === key);
-      if (!g) { g = { key, label: `${Number(key.slice(5, 7))}월`, items: [] }; groups.push(g); }
-      g.items.push(x);
-    });
-    groups.sort((a, b) => a.key.localeCompare(b.key));
+    /* 4주씩 : 시작일 기준 28일 구간으로 / 월별 : 달력 월로 묶는다
+       (칸은 그 안에서 자동 줄바꿈 — 데스크톱 8열 / 태블릿 5열 / 폰 3열) */
+    const groups = gridGroups(p, built.sessions);
+    const weeks = mode !== 'months';
 
-    setHtml(grid, groups.map(g => `
-      <div class="scgroup">
-        <div class="scgroup__label"><b>${g.label}</b><span>${g.items.length}차시</span></div>
-        <div class="scgroup__cells">
-          ${g.items.map(x => {
-            const t = Store.classTimeFor(c, x.date);
-            return `<div class="sccell ${x.makeup ? 'sccell--makeup' : ''}" data-cell="${x.no}" role="button" tabindex="0"
+    const cellHtml = x => {
+      const t = Store.classTimeFor(c, x.date);
+      return `<div class="sccell ${x.makeup ? 'sccell--makeup' : ''}" data-cell="${x.no}" role="button" tabindex="0"
               title="${esc(D.md2(x.date))} (${esc(D.dowName(x.date))}) ${esc(t.s)}–${esc(t.e)} · 눌러서 날짜 수정">
             <div class="sccell__top">
               <span class="sccell__no tnum">${x.no}차시</span>
@@ -399,7 +520,19 @@ const SessionCalc = (function () {
             <div class="sccell__date tnum">${esc(D.md2(x.date))}</div>
             <div class="sccell__time tnum">${esc(t.s)}</div>
           </div>`;
-          }).join('')}
+    };
+
+    setHtml(grid, groups.map(g => `
+      <div class="scgroup ${weeks ? 'scgroup--weeks' : ''}">
+        <div class="scgroup__label">
+          <b>${esc(g.label)}</b>
+          ${weeks ? `<span class="scgroup__date">${esc(D.md2(g.from))}<br>~${esc(D.md2(g.to))}</span>` : ''}
+          <span>${g.items.length}차시</span>
+        </div>
+        <div class="scgroup__cells">
+          ${g.items.length
+        ? g.items.map(cellHtml).join('')
+        : '<span class="scgroup__none">이 구간에 수업일이 없습니다</span>'}
         </div>
       </div>`).join(''));
 
@@ -434,6 +567,7 @@ const SessionCalc = (function () {
     /* 지난번에 보던 반을 기억한다 (새로고침 · 다른 기기에서도) */
     const p = payload();
     if (!cls && p.lastClass) cls = p.lastClass;
+    if (p.segMode === 'months' || p.segMode === 'weeks') mode = p.segMode;
     const c = currentClass();
     if (!c) { emptyAll(); return; }
 
@@ -456,9 +590,20 @@ const SessionCalc = (function () {
     paintChips(p, s);
     paintHolidays(p, built);
     paintNote(c, p, s, built);
-    paintSummary(s, built);
+    paintSummary(p, s, built);
     paintGrid(c, s, built, p);
     paintSubnav();
+  }
+
+  /* 4주씩 ↔ 월별 보기 — 다음에도 보던 기준으로 열린다 */
+  function setSegMode(next) {
+    const m = next === 'months' ? 'months' : 'weeks';
+    if (m === mode) return;
+    mode = m;
+    const p = payload();
+    p.segMode = mode;
+    Store.saveCalc();
+    render();
   }
 
   function paintSubnav() {
@@ -657,6 +802,7 @@ const SessionCalc = (function () {
       const s = settingsOf(k);
       const b = build(p, s);
       if (!b.ok || !b.sessions.length) return;
+      const segInfo = segmentsOf(p, s.goal, b.sessions);
       rows.push({
         name: k.name,
         days: s.dows.map(d => DOW[d]).join('·'),
@@ -666,7 +812,9 @@ const SessionCalc = (function () {
         makeups: s.makeups.map(m => m.date),
         sessions: b.sessions,
         times: b.sessions.map(x => Store.classTimeFor(k, x.date)),
-        stat: statOf(s, b)
+        stat: statOf(s, b),
+        segments: segInfo.segs,
+        segPer: segInfo.per
       });
     });
     const current = rows.find(r => r.name === c.name) || rows[0] || null;
@@ -688,6 +836,15 @@ const SessionCalc = (function () {
     document.querySelectorAll('#schedNav .subtab').forEach(b => {
       b.onclick = () => setView(b.dataset.sview);
     });
+
+    /* 4주씩 | 월별 토글 (요약 바는 다시 그려지므로 위임으로 받는다) */
+    const sumBox = $('calcSummary');
+    if (sumBox) {
+      sumBox.addEventListener('click', e => {
+        const b = e.target.closest('[data-seg]');
+        if (b) setSegMode(b.dataset.seg);
+      });
+    }
 
     $('btnCalcRun').onclick = run;
     $('btnCalcReset').onclick = resetClass;
@@ -833,5 +990,8 @@ const SessionCalc = (function () {
     });
   }
 
-  return { render, bind, setView, visible, snapshot, build, currentClass, state: () => ({ view, cls }) };
+  return {
+    render, bind, setView, setSegMode, visible, snapshot, build, currentClass,
+    weekSegments, segmentsOf, state: () => ({ view, cls, mode })
+  };
 })();
