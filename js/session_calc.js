@@ -38,6 +38,10 @@ const SessionCalc = (function () {
   function payload() {
     const p = Store.calcOf();
     if (!p.hold || typeof p.hold !== 'object' || Array.isArray(p.hold)) p.hold = {};
+    /* 날짜칸이 깨진 값(예: 202702-02-28)이 저장돼 있으면 빈 값으로 보고 다시 채운다 */
+    const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+    if (p.start && !isoOk(p.start)) p.start = '';
+    if (p.end && !isoOk(p.end)) p.end = '';
     return p;
   }
 
@@ -433,13 +437,17 @@ const SessionCalc = (function () {
     const c = currentClass();
     if (!c) { emptyAll(); return; }
 
-    /* 아직 공통 기간이 없으면 홈의 컴퓨터실 교육기간에서 한 번 가져온다 */
+    /* 아직 공통 기간이 없으면 분기에 저장된 수강기간(없으면 홈의 교육기간)에서 한 번 가져온다 */
     if (!p.start || !p.end) {
       const ev = Store.events().find(e => e.kind === 'term' && e.start_date);
-      if (ev) {
-        p.start = p.start || ev.start_date;
-        p.end = p.end || (ev.end_date || ev.start_date);
-      }
+      const t = (Store.terms() || []).find(x => x.key === Store.currentTerm()) || {};
+      const s0 = (ev && ev.start_date) || t.start || '';
+      const e0 = (ev && (ev.end_date || ev.start_date)) || t.end || s0;
+      let seeded = false;
+      if (s0 && !p.start) { p.start = s0; seeded = true; }
+      if (e0 && !p.end) { p.end = e0; seeded = true; }
+      if (p.start && p.end && p.end < p.start) p.end = p.start;
+      if (seeded) Store.saveCalc();
     }
     const s = settingsOf(c);
     const built = build(p, s);

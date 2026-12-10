@@ -353,7 +353,7 @@ const SmsRegister = (function () {
 월수 A반 컴퓨터 방과후 신청하려고 합니다.
 하교 후에는 돌봄교실로 보내 주세요.
 010-1234-5678"></textarea>
-            <p class="mhint">한 명이어도, 여러 명(줄바꿈 · 1. 2. 번호 목록)이어도 됩니다. 이름 · 학년/반/번호 · 전화번호 · 과정(반) · 하교 후 이동장소를 찾아 아래 표에 채웁니다.</p>
+            <p class="mhint">붙여넣는 즉시 인식합니다. 한 명이어도, 여러 명(줄바꿈 · 1. 2. 번호 목록)이어도 됩니다. 이름 · 학년/반/번호 · 전화번호 · 과정(반) · 하교 후 이동장소를 찾아 아래 표에 채웁니다.</p>
           </div>
           <div class="smsout">
             <div class="smsout__head">
@@ -382,7 +382,7 @@ const SmsRegister = (function () {
       if (!rows.length) {
         box.innerHTML = `<div class="smsempty">
           <b>아직 인식된 학생이 없습니다</b>
-          <span>왼쪽에 문자를 붙여넣으면 이름 · 전화번호 · 학년/반/번호를 읽어 여기에 한 줄씩 보여 줍니다.</span>
+          <span>위 칸에 문자를 붙여넣으면 이름 · 전화번호 · 학년/반/번호를 읽어 여기에 한 줄씩 보여 줍니다.</span>
         </div>`;
       } else {
         box.innerHTML = rows.map(r => `

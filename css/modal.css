@@ -504,8 +504,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
-  padding: 7px 8px;
+  gap: 4px 5px;
+  padding: 6px 8px;
   border-radius: 9px;
   border: 1px solid var(--line-soft);
   background: var(--surface-2);
@@ -513,12 +513,12 @@
 .smsrow.is-dup { background: #fff8ec; border-color: #f0dcb2; }
 .smsrow input[type="checkbox"] { width: 15px; height: 15px; flex: 0 0 auto; accent-color: var(--indigo); }
 .smsrow .field { height: 30px; font-size: 11.5px; border-radius: 7px; }
-.smsrow__name { width: 88px; flex: 0 0 auto; font-weight: 600; }
-.smsrow__cls { width: 112px; flex: 0 0 auto; }
+.smsrow__name { width: 78px; flex: 0 0 auto; font-weight: 600; }
+.smsrow__cls { width: 100px; flex: 0 0 auto; }
 .smsrow__num { display: flex; gap: 3px; flex: 0 0 auto; }
-.smsrow__num .field { width: 42px; padding: 0 4px; text-align: center; }
-.smsrow__tel { width: 126px; flex: 0 0 auto; }
-.smsrow__place { width: 92px; flex: 0 0 auto; }
+.smsrow__num .field { width: 38px; padding: 0 3px; text-align: center; }
+.smsrow__tel { width: 116px; flex: 0 0 auto; }
+.smsrow__place { width: 82px; flex: 0 0 auto; }
 .smsrow__flags { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
 .smsrow__x {
   margin-left: auto;
