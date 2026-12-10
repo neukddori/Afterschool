@@ -443,6 +443,25 @@ const SmsRegister = (function () {
       ta.focus();
     };
 
+    /* 등록 버튼 · 인원 표시를 모델에서 다시 계산 */
+    function recount() {
+      const ready = rows.filter(x => x.sel && x.name.trim()).length;
+      countEl.textContent = rows.length ? `${rows.length}명 인식 · ${ready}명 등록 가능` : '0명';
+      go.textContent = `${ready}명 등록`;
+      go.disabled = !ready;
+    }
+
+    /* 표를 다시 그리고, 고치던 칸에 커서를 돌려놓는다 */
+    function repaintAt(rowId, field) {
+      paint();
+      const el = box.querySelector(`[data-row="${rowId}"] [data-f="${field}"]`);
+      if (el) {
+        el.focus();
+        try { el.setSelectionRange(el.value.length, el.value.length); } catch (err) { /* 숫자칸 등 */ }
+      }
+      recount();
+    }
+
     box.addEventListener('input', e => {
       const f = e.target.closest('[data-f]');
       const rowEl = e.target.closest('[data-row]');
@@ -450,31 +469,29 @@ const SmsRegister = (function () {
       const r = rows.find(x => x.id === rowEl.dataset.row);
       if (!r) return;
       const k = f.dataset.f;
-      if (k === 'sel') r.sel = f.checked;
-      else {
-        r[k] = f.value;
-        if (k === 'name') { r.dup = !!duplicateOf(r, []); rowEl.classList.toggle('is-dup', r.dup); }
-        if (k === 'phone') { r.dup = !!duplicateOf(r, []); rowEl.classList.toggle('is-dup', r.dup); }
+      if (k === 'sel') { r.sel = f.checked; recount(); return; }
+      r[k] = f.value;
+      if (k === 'name' || k === 'phone') {
+        const nextDup = !!duplicateOf(r, []);
+        if (nextDup !== r.dup) {
+          r.dup = nextDup;
+          r.sel = !nextDup;          // 이름을 고쳐 중복이 풀리면 바로 등록 대상으로
+          repaintAt(r.id, k);
+          return;
+        }
       }
-      const ready = rows.filter(x => x.sel && x.name.trim()).length;
-      countEl.textContent = rows.length ? `${rows.length}명 인식 · ${ready}명 등록 가능` : '0명';
-      go.textContent = `${ready}명 등록`;
-      go.disabled = !ready;
+      recount();
     });
 
     box.addEventListener('change', e => {
       const f = e.target.closest('[data-f]');
       const rowEl = e.target.closest('[data-row]');
       if (!f || !rowEl) return;
-      if (f.dataset.f !== 'sel' && f.dataset.f !== 'class_name') return;
+      if (f.dataset.f !== 'class_name') return;
       const r = rows.find(x => x.id === rowEl.dataset.row);
       if (!r) return;
-      if (f.dataset.f === 'sel') r.sel = f.checked;
-      else r.class_name = f.value;
-      const ready = rows.filter(x => x.sel && x.name.trim()).length;
-      countEl.textContent = rows.length ? `${rows.length}명 인식 · ${ready}명 등록 가능` : '0명';
-      go.textContent = `${ready}명 등록`;
-      go.disabled = !ready;
+      r.class_name = f.value;
+      recount();
     });
 
     box.addEventListener('click', e => {
