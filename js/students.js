@@ -59,6 +59,15 @@ const Students = (function () {
     box.innerHTML = html;
   }
 
+  /* 이중수강 배지 — 같은 학생이 다른 과정에도 등록되어 있거나 수동으로 '이중수강'을 적었을 때 */
+  function doubleBadge(dbl, info) {
+    if (!dbl || !dbl.on) return '';
+    const tip = dbl.auto
+      ? `이중수강 — 같은 학생이 ${dbl.classes.join(' · ')}에 함께 등록되어 있습니다`
+      : `이중수강${info && info.dbl ? ' ' + info.dbl : ''}`;
+    return `<span class="kbadge kbadge--double" title="${esc(tip)}">이중수강</span>`;
+  }
+
   /* 신규 · 재수강 배지 */
   function kindBadge(info) {
     return info.kind === 'retake'
@@ -144,6 +153,7 @@ const Students = (function () {
     const list = filtered();
     const body = $('rosterBody');
     const empty = $('rosterEmpty');
+    const dblMap = Store.doubleMap();
     const total = list.length;
     const pages = Math.max(1, Math.ceil(total / state.pageSize));
     if (state.page > pages) state.page = pages;
@@ -164,6 +174,7 @@ const Students = (function () {
     body.innerHTML = rows.map((s, i) => {
       const cls = Store.findClass(s.class_name) || { color: 'a' };
       const info = Store.studentInfo(s);
+      const dbl = Store.doubleOf(s, dblMap);
       const retake = retakeAttrs(s);
       const certs = certOfStudent(s.id);
       const certHtml = certs.length
@@ -180,7 +191,7 @@ const Students = (function () {
       return `<tr data-row="${esc(s.id)}">
         <td class="c-no">${start + i + 1}</td>
         <td class="c-class"><span class="tag tag--${esc(cls.color || 'a')}" title="${esc(cls.name ? Store.classTimeText(cls) : '')}">${esc(s.class_name)}</span></td>
-        <td class="c-name"><b>${esc(s.name)}</b>${kindBadge(info)}${isNew ? '<span class="newdot"></span>' : ''}</td>
+        <td class="c-name"><b>${esc(s.name)}</b>${kindBadge(info)}${doubleBadge(dbl, info)}${isNew ? '<span class="newdot"></span>' : ''}</td>
         <td class="c-grade tnum">${info.grade ? esc(info.grade) : '<span class="memo--empty">—</span>'}</td>
         <td class="c-ban tnum">${info.ban ? esc(info.ban) : '<span class="memo--empty">—</span>'}</td>
         <td class="c-num tnum">${info.no ? esc(info.no) : '<span class="memo--empty">—</span>'}</td>
@@ -209,16 +220,17 @@ const Students = (function () {
       </tr>`;
     }).join('');
 
-    renderCards(rows, start);
+    renderCards(rows, start, dblMap);
     renderPager(pages);
   }
 
   /* 휴대폰용 카드 명단 */
-  function renderCards(rows, start) {
+  function renderCards(rows, start, dblMap) {
     const box = $('rosterCards');
     box.innerHTML = rows.map((s, i) => {
       const cls = Store.findClass(s.class_name) || { color: 'a' };
       const info = Store.studentInfo(s);
+      const dbl = Store.doubleOf(s, dblMap);
       const retake = retakeAttrs(s);
       const certs = certOfStudent(s.id);
       const certHtml = certs.length
@@ -231,7 +243,7 @@ const Students = (function () {
       const line1 = gradeLine(info).join(' · ');
       const extras = [
         info.sib ? `형제 ${info.sib}` : '',
-        info.dbl ? `이중수강 ${info.dbl}` : '',
+        (dbl.on ? `이중수강${dbl.auto && dbl.others.length ? ' ' + dbl.others.join('·') : (info.dbl ? ' ' + info.dbl : '')}` : ''),
         info.adv ? `심화 ${info.adv}` : '',
         info.note
       ].filter(Boolean).join(' · ');
@@ -240,6 +252,7 @@ const Students = (function () {
           <span class="tag tag--${esc(cls.color || 'a')}" title="${esc(cls.name ? Store.classTimeText(cls) : '')}">${esc(s.class_name)}</span>
           <b class="scard__name">${esc(s.name)}</b>
           ${kindBadge(info)}
+          ${doubleBadge(dbl, info)}
           ${statusPill}
         </div>
         ${line1 ? `<div class="scard__meta scard__meta--info">${line1}</div>` : ''}
@@ -389,6 +402,7 @@ const Students = (function () {
             </label>
             <datalist id="stYesNo"><option value="예"></option><option value="아니오"></option></datalist>
           </div>
+          <p class="mhint" id="stDblHint" hidden></p>
           <div class="mrow">
             <label class="mfld"><span>특이사항</span>
               <input class="field" id="stNote" maxlength="40" placeholder="예: 지정석 필요 · 알레르기" value="${esc(info.note)}">
@@ -416,6 +430,15 @@ const Students = (function () {
         <button class="btn btn--primary" id="stSave">${s ? '저장' : '등록하기'}</button>`,
       onMount(ctl) {
         ctl.root.querySelectorAll('[data-close]').forEach(b => b.onclick = () => ctl.close());
+        /* 같은 학생이 다른 과정에도 등록되어 있으면 이중수강으로 안내 (수동 입력이 비어 있어도) */
+        const dblNow = id ? Store.doubleOf(s) : null;
+        const dblHint = ctl.body.querySelector('#stDblHint');
+        if (dblNow && dblNow.auto && dblHint) {
+          dblHint.hidden = false;
+          dblHint.innerHTML = dblNow.others.length
+            ? `이중수강 — 같은 학생이 <b>${esc(dblNow.others.join(' · '))}</b>에도 등록되어 있습니다.`
+            : `이중수강 — 같은 이름이 여러 과정에 등록되어 있습니다.`;
+        }
         const stSel = ctl.body.querySelector('#stStatus');
         const cancelWrap = ctl.body.querySelector('#stCancelWrap');
         stSel.onchange = () => {
@@ -683,8 +706,10 @@ const Students = (function () {
     const memo = $('qMemo').value.trim();
     if (!name) { UI.toast('이름을 입력해 주세요.', 'warn'); $('qName').focus(); return; }
     if (!cls) { UI.toast('과정을 먼저 만들어 주세요.', 'warn'); return; }
-    const dup = Store.students().find(s => s.name === name && digits(s.phone) === digits(phone) && digits(phone));
-    if (dup) { UI.toast('같은 이름 · 번호의 등록생이 이미 있습니다.', 'warn'); return; }
+    /* 같은 과정(반)에 같은 이름 · 번호가 있을 때만 중복 — 다른 과정이면 이중수강으로 등록된다 */
+    const dup = Store.students().find(s => s.name === name && s.class_name === cls
+      && digits(s.phone) === digits(phone) && digits(phone));
+    if (dup) { UI.toast('이 과정에 같은 이름 · 번호의 등록생이 이미 있습니다.', 'warn'); return; }
     const row = Store.addStudent({
       name, class_name: cls, phone,
       memo: Store.studentMemo({ grade, ban, no, place, kind, memo })
@@ -843,5 +868,5 @@ const Students = (function () {
     UI.toast(r.added ? `${r.added}명을 가져왔습니다.` : '이미 모두 등록되어 있습니다.', r.added ? 'ok' : 'warn');
   }
 
-  return { render, bind, openStudentModal, openCertModal, openNextTerm, state, filtered };
+  return { render, bind, openStudentModal, openCertModal, openNextTerm, quickAdd, state, filtered };
 })();

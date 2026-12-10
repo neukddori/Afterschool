@@ -318,10 +318,12 @@ const SmsRegister = (function () {
     return (classes[0] || {}).name || '';
   }
 
+  /* 이 과정(반)에 같은 이름이 이미 있는가 — 과정이 다르면 이중수강으로 보고 중복으로 막지 않는다 */
   function duplicateOf(row, taken) {
     const d = digits(row.phone);
     const pool = Store.students().concat(taken || []);
     return pool.find(s => s.name && s.name === row.name
+      && (s.class_name || '') === (row.class_name || '')
       && (d ? digits(s.phone) === d : true)) || null;
   }
 
@@ -400,7 +402,7 @@ const SmsRegister = (function () {
             <input class="field tnum smsrow__tel" data-f="phone" value="${esc(r.phone)}" inputmode="tel" placeholder="010-0000-0000" aria-label="전화번호">
             <input class="field smsrow__place" data-f="place" value="${esc(r.place)}" list="smsPlaceList" placeholder="하교 후" aria-label="하교 후 이동장소">
             <span class="smsrow__flags">
-              ${r.dup ? '<span class="smsbadge smsbadge--dup" title="이 분기 명단에 같은 이름이 이미 있습니다">중복</span>' : ''}
+              ${r.dup ? '<span class="smsbadge smsbadge--dup" title="이 과정 명단에 같은 이름이 이미 있습니다">중복</span>' : ''}
               ${r.class_guessed ? '<span class="smsbadge smsbadge--guess" title="문자에서 반을 찾지 못해 기본 반으로 두었습니다">반 확인</span>' : ''}
               ${r.kind === 'retake' ? '<span class="smsbadge smsbadge--retake">재수강</span>' : ''}
               ${!r.name ? '<span class="smsbadge smsbadge--warn">이름 필요</span>' : ''}
@@ -421,7 +423,7 @@ const SmsRegister = (function () {
       const taken = [];
       rows = parsed.map(p => {
         const dup = !!duplicateOf(p, taken);
-        if (p.name) taken.push({ name: p.name, phone: p.phone });
+        if (p.name) taken.push({ name: p.name, phone: p.phone, class_name: p.class_name });
         return Object.assign({}, p, {
           id: 'sms-' + (++seq),
           sel: !dup && !!p.name,
@@ -461,12 +463,28 @@ const SmsRegister = (function () {
       } else if (dup && flags) {
         badge = document.createElement('span');
         badge.className = 'smsbadge smsbadge--dup';
-        badge.title = '이 분기 명단에 같은 이름이 이미 있습니다';
+        badge.title = '이 과정 명단에 같은 이름이 이미 있습니다';
         badge.textContent = '중복';
         flags.insertBefore(badge, flags.firstChild);
       }
       const cb = rowEl.querySelector('[data-f="sel"]');
       if (cb) cb.checked = !dup;
+    }
+
+    /* 표 전체 재계산 — 과정을 바꾸면 같은 표의 앞뒤 줄 중복 여부도 함께 달라진다 */
+    function recomputeDups() {
+      const taken = [];
+      rows.forEach(r => {
+        const d = !!duplicateOf(r, taken);
+        taken.push({ name: r.name, phone: r.phone, class_name: r.class_name });
+        if (d !== !!r.dup) {
+          r.dup = d;
+          r.sel = !d;              // 중복이 플리면 바로 등록 대상으로
+          const rowEl = box.querySelector(`[data-row="${r.id}"]`);
+          if (rowEl) markDup(rowEl, d);
+        }
+      });
+      recount();
     }
 
     box.addEventListener('input', e => {
@@ -478,14 +496,8 @@ const SmsRegister = (function () {
       const k = f.dataset.f;
       if (k === 'sel') { r.sel = f.checked; recount(); return; }
       r[k] = f.value;
-      if (k === 'name' || k === 'phone') {
-        const nextDup = !!duplicateOf(r, []);
-        if (nextDup !== r.dup) {
-          r.dup = nextDup;
-          r.sel = !nextDup;          // 이름을 고쳐 중복이 풀리면 바로 등록 대상으로
-          markDup(rowEl, nextDup);
-        }
-      }
+      /* 이름 · 전화번호 · 과정을 고치면 표 전체의 중복 표시를 다시 계산 */
+      if (k === 'name' || k === 'phone') { recomputeDups(); return; }
       recount();
     });
 
@@ -497,7 +509,8 @@ const SmsRegister = (function () {
       const r = rows.find(x => x.id === rowEl.dataset.row);
       if (!r) return;
       r.class_name = f.value;
-      recount();
+      /* 과정을 바꾸면 이 줄 · 다른 줄의 중복 · 체크박스를 다시 판정 */
+      recomputeDups();
     });
 
     box.addEventListener('click', e => {
@@ -541,5 +554,5 @@ const SmsRegister = (function () {
     ta.focus();
   }
 
-  return { open };
+  return { open, duplicateOf };
 })();

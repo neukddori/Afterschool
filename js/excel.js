@@ -173,9 +173,10 @@ const Excel = (function () {
       return hit ? hit.name : '';
     };
 
+    /* 같은 분기 · 같은 과정(반) 안에서만 중복 — 같은 학생이 다른 과정(예: 월수 A반 · 화목 B반)으로 두 줄 있으면 둘 다 등록된다 */
     const existing = Store.students();
-    const seen = new Set(existing.map(s => s.name + '|' + digits(s.phone)));
-    const seenNameCls = new Set(existing.map(s => s.name + '|' + s.class_name));
+    const seen = new Set(existing.map(s => s.name + '|' + digits(s.phone) + '|' + (s.class_name || '')));
+    const seenNameCls = new Set(existing.map(s => s.name + '|' + (s.class_name || '')));
     const added = [];
     let dup = 0, skipped = 0, unmatched = 0, createdClasses = 0;
     let certCount = 0;
@@ -205,7 +206,7 @@ const Excel = (function () {
       const picked = ensureClass(rawCls);
       let className = picked.name;
       if (!className) { className = defaultClass; unmatched++; }
-      const key = name + '|' + digits(phone);
+      const key = name + '|' + digits(phone) + '|' + className;
       const key2 = name + '|' + className;
       if (seen.has(key) || (!digits(phone) && seenNameCls.has(key2))) { dup++; continue; }
 
@@ -332,10 +333,13 @@ const Excel = (function () {
 
     /* 1) 등록명부 — 성희 님 엑셀 양식(IMG_5457) 그대로 */
     const activeStudents = students.filter(s => (s.status || 'active') !== 'cancel');
+    /* 같은 학생이 다른 과정에도 등록되어 있으면(자동 이중수강) 엘 '이중수강' 감을 비워 두지 않는다 */
+    const dblMap = Store.doubleMap(term);
     const sorted = activeStudents.slice().sort((a, b) => order(a).localeCompare(order(b), 'ko'));
     const rowsForSheet = sorted.map(s => {
       const info = Store.studentInfo(s);
       const mine = certs.filter(c => c.student_id === s.id);
+      const autoDouble = !!(dblMap[s.id] && dblMap[s.id].auto);
       return {
         className: s.class_name,
         kind: info.kind === 'retake' ? '재등' : '신규',
@@ -344,7 +348,7 @@ const Excel = (function () {
         phone: prettyPhone(s.phone) || s.phone || '',
         memo: info.memo || '',
         place: info.place || '',
-        sib: info.sib || '', dbl: info.dbl || '', rereg: info.rereg || '',
+        sib: info.sib || '', dbl: info.dbl || (autoDouble ? '예' : ''), rereg: info.rereg || '',
         adv: info.adv || '', note: info.note || '',
         certs: mine
       };

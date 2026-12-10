@@ -1021,6 +1021,76 @@ const Store = (function () {
     return { cls: row, created: true };
   }
 
+  /* ============================================================
+     이중수강 — 같은 학생이 이번 분기에 서로 다른 과정(반)을 2개 이상 듣는 경우
+     ------------------------------------------------------------
+     · 과정(반)이 다르면 등록은 되지만, 명단 · 엑셀에는 '이중수강'으로 표시한다.
+     · 같은 학생: 이름이 같고, 둘 다 번호가 있으면 번호가 같을 때,
+                  둘 다 번호가 없으면 학년 · 반이 같을 때.
+     · 취소(status='cancel')된 등록은 세지 않는다.
+     ============================================================ */
+
+  /* 같은 학생인가 (이중수강 판정용 — 번호가 없으면 학년·반까지 같아야 한다) */
+  function sameStudent(a, b) {
+    if (!a || !b || !a.name || !b.name || a.name !== b.name) return false;
+    const pa = digits(a.phone), pb = digits(b.phone);
+    if (pa || pb) return !!pa && !!pb && pa === pb;
+    const ia = studentInfo(a), ib = studentInfo(b);
+    if (!ia.grade && !ia.ban && !ib.grade && !ib.ban) return false;
+    return ia.grade === ib.grade && ia.ban === ib.ban;
+  }
+
+  /* 같은 학생을 묶는 열쇠 — 번호가 없고 학년·반도 없으면 한 사람으로 묶지 않는다 */
+  function doubleKey(s) {
+    if (!s || !s.name) return '';
+    const p = digits(s.phone);
+    if (p) return 'p|' + s.name + '|' + p;
+    const i = studentInfo(s);
+    if (i.grade || i.ban) return 'g|' + s.name + '|' + i.grade + '|' + i.ban;
+    return 'i|' + s.id;
+  }
+
+  /* 분기 전체 이중수강 표 — { 학생id: { auto, classes:[과정…], others:[다른 과정…] } } */
+  function doubleMap(t) {
+    const k = t || term;
+    const groups = {};
+    students(k).forEach(s => {
+      if ((s.status || 'active') === 'cancel' || !s.name) return;
+      const key = doubleKey(s);
+      (groups[key] = groups[key] || []).push(s);
+    });
+    const out = {};
+    Object.keys(groups).forEach(key => {
+      const g = groups[key];
+      const names = [];
+      g.forEach(s => { if (s.class_name && names.indexOf(s.class_name) < 0) names.push(s.class_name); });
+      if (names.length < 2) return;
+      g.forEach(s => {
+        out[s.id] = {
+          auto: true,
+          classes: names.slice(),
+          others: names.filter(n => n !== s.class_name)
+        };
+      });
+    });
+    return out;
+  }
+
+  /* 한 학생의 이중수강 상태 — 수동 입력(info.dbl)이 있으면 그것도 인정한다 */
+  function doubleOf(s, map) {
+    if (!s) return { on: false, auto: false, manual: false, classes: [], others: [] };
+    const info = studentInfo(s);
+    const manual = !!String(info.dbl || '').trim();
+    const hit = (map || doubleMap(s.term || term))[s.id] || null;
+    const auto = !!(hit && hit.auto);
+    return {
+      on: auto || manual,
+      auto, manual,
+      classes: hit ? hit.classes.slice() : (s.class_name ? [s.class_name] : []),
+      others: hit ? hit.others.slice() : []
+    };
+  }
+
   /* 같은 사람으로 보는가 — 이름이 같고 전화번호(또는 전화번호가 없으면 학년·반, 과정)가 같으면 같은 사람 */
   function samePerson(a, b) {
     if (!a || !b || a.name !== b.name) return false;
@@ -1139,6 +1209,8 @@ const Store = (function () {
     classMeta, setClassMeta,
     // 학생
     addStudent, updateStudent, deleteStudent,
+    // 이중수강 (같은 학생 · 다른 과정)
+    sameStudent, doubleMap, doubleOf,
     // 자격증
     addCert, updateCert, deleteCert,
     // 차시

@@ -895,3 +895,111 @@
   .scmo__r { font-size: 9px; }
   .scmode button { height: 24px; }
 }
+
+/* ============================================================
+   v1.5.2 — 구간 목표 차시 범위(1~8차시) + 부족 구간 보강일 바로 적기
+   ============================================================ */
+
+/* 칩 안의 목표 범위 — 1~4주 · 1~8차시 · 6차시 */
+.scmo__t {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  color: var(--ink-3);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.scmo.is-low .scmo__t { background: var(--amber-soft); color: #8a6a1f; }
+.scmo.is-ok .scmo__t { background: #e9f6ef; color: #3d6f61; }
+.scmo.is-over .scmo__t { background: var(--indigo-soft); color: var(--indigo-deep); }
+
+/* 기준을 넘긴 구간 — 초과는 잘못이 아니라 '여유'로 보여 준다 */
+.scmo.is-over { background: #f7f9fe; border-color: var(--indigo-line); }
+.scmo.is-over .scmo__v { color: var(--indigo-deep); }
+.scmo.is-over .scmo__m { color: #47509f; }
+.scmo__over {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--indigo-soft);
+  border: 1px solid var(--indigo-line);
+  color: var(--indigo-deep);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 칩 안 [+ 보강] — 부족한 구간에만 뜬다 */
+.scmo__add {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 1px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--coral-line);
+  background: var(--coral-soft);
+  color: var(--coral);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.scmo__add:hover { background: var(--coral); color: #fff; border-color: var(--coral); }
+
+/* 부족 구간 안내 — 보강을 어디에 적으면 되는지 */
+.scbar__hint--mk { color: var(--ink-3); }
+.scbar__hint--mk b { color: var(--coral); font-weight: 700; }
+
+/* 차시표 그룹 라벨 — 1~4주 / 12/01~12/28 / 1~8차시 / 6차시 (+ 보강) */
+.scgroup--weeks { grid-template-columns: 74px minmax(0, 1fr); }
+.scgroup__rng {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--indigo-deep);
+  background: var(--indigo-soft);
+  border-radius: 4px;
+  padding: 0 3px;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+}
+.scgroup__label.is-low { background: #fffdf6; border-color: var(--amber-line); }
+.scgroup__label.is-low .scgroup__rng { background: var(--amber-soft); color: #8a6a1f; }
+.scgroup__add {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  margin-top: 2px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--coral-line);
+  background: var(--coral-soft);
+  color: var(--coral);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.scgroup__add:hover { background: var(--coral); color: #fff; border-color: var(--coral); }
+
+@media (max-width: 900px) {
+  .scgroup--weeks { grid-template-columns: 68px minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .scgroup--weeks { grid-template-columns: 52px minmax(0, 1fr); }
+  .scmo__add { height: 21px; }
+  .scgroup__add { height: 15px; font-size: 8px; padding: 0 4px; }
+}

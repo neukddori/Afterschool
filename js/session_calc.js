@@ -223,10 +223,16 @@ const SessionCalc = (function () {
       if (x.makeup) g.mk++; else g.reg++;
     });
     const per = segs.length ? Number(goal) / segs.length : 0;
-    segs.forEach(g => {
+    segs.forEach((g, i) => {
       g.target = per;
       g.ok = g.n >= per - 1e-9;
       g.gap = Math.round((per - g.n) * 10) / 10;
+      g.extra = Math.round((g.n - per) * 10) / 10;
+      g.over = g.n > per + 1e-9;
+      /* 이 구간이 맡는 목표 차시 범위 — 24차시 · 3구간이면 1~8 · 9~16 · 17~24차시 */
+      g.rangeFrom = Math.round(per * i) + 1;
+      g.rangeTo = Math.round(per * (i + 1));
+      g.range = `${g.rangeFrom}~${g.rangeTo}차시`;
     });
     return { segs, per };
   }
@@ -419,25 +425,42 @@ const SessionCalc = (function () {
 
     let label = '';
     let chips = '';
-    let hint = '';
+    const hints = [];
 
     if (mode === 'weeks') {
       /* 시작일 기준 28일씩 — 목표를 구간 수로 나눠 4주 목표 차시를 만든다 (예: 24 ÷ 3 = 8차시) */
       const { segs, per } = segmentsOf(p, st.goal, built.sessions);
       label = `4주 <b>${numText(per)}차시</b> 기준`;
-      chips = segs.map(g => `
-          <span class="scmo ${g.ok ? 'is-ok' : 'is-low'}" title="${esc(g.label)} ${esc(D.md2(g.from))}~${esc(D.md2(g.to))} · ${g.n}차시 / 4주 기준 ${numText(per)}차시">
+      chips = segs.map((g, i) => {
+        const low = !g.ok;
+        const cls = low ? 'is-low' : g.over ? 'is-over' : 'is-ok';
+        const tip = `${g.label} ${D.md2(g.from)}~${D.md2(g.to)} · ${g.n}차시 / 목표 ${g.range} (4주 기준 ${numText(per)}차시)`;
+        const mark = low
+          ? `<span class="scmo__gap">-${numText(g.gap)}차시</span>`
+          : g.over
+            ? `<span class="scmo__over">+${numText(g.extra)}차시</span>`
+            : '<svg class="ic ic--sm scmo__ck" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>';
+        return `
+          <span class="scmo ${cls}" title="${esc(tip)}">
             <span class="scmo__m">${esc(g.label)}</span>
             <span class="scmo__r tnum">${esc(D.md2(g.from))}~${esc(D.md2(g.to))}</span>
+            <span class="scmo__t tnum">${esc(g.range)}</span>
             <span class="scmo__v tnum">${g.n}<i>차시</i></span>
-            ${g.ok
-          ? '<svg class="ic ic--sm scmo__ck" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.6"/></svg>'
-          : `<span class="scmo__gap">-${numText(g.gap)}차시</span>`}
-          </span>`).join('');
+            ${mark}
+            ${low ? `<button type="button" class="scmo__add" data-mkseg="${i}" title="${esc(g.label)} 보강일 적기">+ 보강</button>` : ''}
+          </span>`;
+      }).join('');
       /* 주 1일·1일 2차시 반은 4주 최대치가 기준보다 작다 — 왜 부족한지 한 줄로 알려 준다 */
       const cap = s.dows.length * s.perDay * 4;
       if (cap < per - 1e-9) {
-        hint = `<span class="scbar__hint">주 ${s.dows.length}일${s.perDay > 1 ? ` · 1일 ${s.perDay}차시` : ''} 수업이라 4주에 최대 ${cap}차시 — 목표를 ${cap * segs.length}차시로 두면 구간마다 맞습니다</span>`;
+        hints.push(`<span class="scbar__hint">주 ${s.dows.length}일${s.perDay > 1 ? ` · 1일 ${s.perDay}차시` : ''} 수업이라 4주에 최대 ${cap}차시 — 목표를 ${cap * segs.length}차시로 두면 구간마다 맞습니다</span>`);
+      }
+      /* 앞 구간이 넘치고 뒤 구간이 못 미치면 — 보강으로 채우면 된다고 알려 준다 */
+      const lows = segs.filter(g => !g.ok);
+      const overs = segs.filter(g => g.over);
+      if (lows.length) {
+        const extra = overs.reduce((a, g) => a + g.extra, 0);
+        hints.push(`<span class="scbar__hint scbar__hint--mk">${lows.map(g => `${esc(g.label)} <b>-${numText(g.gap)}차시</b>`).join(' · ')} — 구간 칸의 <b>+ 보강</b>으로 그 4주 안에 보강일을 적으면 ${lows.length > 1 ? '구간마다 ' : ''}${numText(per)}차시를 채웁니다${extra > 0 ? ` (${overs.map(g => esc(g.label) + ' +' + numText(g.extra)).join(' · ')} 여유)` : ''}</span>`);
       }
     } else {
       const ms = monthsOf(built.sessions);
@@ -468,7 +491,7 @@ const SessionCalc = (function () {
         ${toggle}
         <span class="scbar__mlabel">${label}</span>
         ${chips}
-        ${hint}
+        ${hints.join('')}
       </div>`);
   }
 
@@ -508,6 +531,7 @@ const SessionCalc = (function () {
        (칸은 그 안에서 자동 줄바꿈 — 데스크톱 8열 / 태블릿 5열 / 폰 3열) */
     const groups = gridGroups(p, built.sessions);
     const weeks = mode !== 'months';
+    const segInfo = weeks ? segmentsOf(p, s.goal, built.sessions) : null;
 
     const cellHtml = x => {
       const t = Store.classTimeFor(c, x.date);
@@ -522,19 +546,26 @@ const SessionCalc = (function () {
           </div>`;
     };
 
-    setHtml(grid, groups.map(g => `
+    setHtml(grid, groups.map((g, gi) => {
+      const seg = segInfo ? segInfo.segs[gi] : null;
+      return `
       <div class="scgroup ${weeks ? 'scgroup--weeks' : ''}">
-        <div class="scgroup__label">
+        <div class="scgroup__label ${seg && !seg.ok ? 'is-low' : ''}">
           <b>${esc(g.label)}</b>
           ${weeks ? `<span class="scgroup__date">${esc(D.md2(g.from))}<br>~${esc(D.md2(g.to))}</span>` : ''}
+          ${seg ? `<span class="scgroup__rng tnum" title="${esc(g.label)} 목표 ${esc(seg.range)}">${esc(seg.range)}</span>` : ''}
           <span>${g.items.length}차시</span>
+          ${seg && !seg.ok
+          ? `<button type="button" class="scgroup__add" data-mkseg="${gi}" title="${esc(g.label)} ${esc(D.md2(g.from))}~${esc(D.md2(g.to))} — 보강일 적기">+ 보강</button>`
+          : ''}
         </div>
         <div class="scgroup__cells">
           ${g.items.length
         ? g.items.map(cellHtml).join('')
         : '<span class="scgroup__none">이 구간에 수업일이 없습니다</span>'}
         </div>
-      </div>`).join(''));
+      </div>`;
+    }).join(''));
 
     const offText = (p.offs || []).length
       ? (p.offs || []).map(o => `<b>${esc(D.md2(o.date))}</b> ${esc(o.label || '휴강')}`).join(' · ')
@@ -747,6 +778,107 @@ const SessionCalc = (function () {
     });
   }
 
+  /* 4주 구간 안에서 보강일로 쓰기 좋은 날 — 주말 · 공휴일 · 휴강일 · 이미 수업일은 건너뜀 */
+  function segmentFreeDate(g, p, s) {
+    for (let i = 0; i < (g.days || 28); i++) {
+      const d = D.addDays(g.from, i);
+      if (d > g.to) break;
+      const dow = D.dow(d);
+      if (dow === 0 || dow === 6) continue;
+      if ((p.offs || []).some(o => o.date === d)) continue;
+      if (typeof Holidays !== 'undefined' && Holidays.isHoliday(d) && !(p.hold || {})[d]) continue;
+      if ((s.dows || []).includes(dow)) continue;
+      if ((s.makeups || []).some(m => m.date === d)) continue;
+      return d;
+    }
+    return g.from;
+  }
+
+  /* 4주 구간이 기준보다 모자랄 때 — 그 구간 안의 보강일을 바로 적는다 (상단 보강일과 같은 s.makeups) */
+  function addSegmentMakeup(idx) {
+    const c = currentClass();
+    if (!c) { UI.toast('과정(반)을 먼저 만들어 주세요.', 'warn'); return; }
+    const p = payload();
+    const s = settingsOf(c);
+    const built = build(p, s);
+    if (!built.ok || !built.sessions.length) {
+      UI.toast('수업 기간을 먼저 넣어 주세요.', 'warn');
+      return;
+    }
+    const info = segmentsOf(p, s.goal, built.sessions);
+    const g = info.segs[idx];
+    if (!g) return;
+    const per = info.per;
+    const need = Math.max(1, Math.ceil((per - g.n) / (s.perDay || 1) - 1e-9));
+    const id = 'mk-' + uid().slice(0, 8);
+
+    UI.openModal({
+      title: `${g.label} 보강일 적기`,
+      sub: `${c.name} · ${D.md2(g.from)}~${D.md2(g.to)} · 지금 ${g.n}차시 / 목표 ${g.range}`,
+      body: `<div class="mform">
+        <label class="mfld"><span>보강 날짜 — ${esc(g.label)} (${esc(D.md2(g.from))} ~ ${esc(D.md2(g.to))})</span>
+          <input class="field" type="date" id="segMkDate" min="${esc(g.from)}" max="${esc(g.to)}" value="${esc(segmentFreeDate(g, p, s))}">
+        </label>
+        <p class="mhint">${g.ok ? '이 구간은 이미 기준을 채웠습니다 — 보강을 더 넣으면 차시가 늘어납니다.'
+          : `<b>${numText(g.gap)}차시 부족</b> — 1일 ${s.perDay}차시라 <b>${need}일</b> 넣으면 ${esc(g.range)}을 채웁니다. 저장하면 이 구간 보강 차시로 들어가고 차시 번호 · 날짜가 다시 계산됩니다.`}</p>
+        <p class="mhint" id="segMkHint"></p>
+      </div>`,
+      footer: `<span class="spacer"></span><button class="btn btn--ghost" data-close="1">취소</button><button class="btn btn--primary" id="segMkSave">보강 추가</button>`,
+      onMount(ctl) {
+        ctl.root.querySelectorAll('[data-close]').forEach(b => b.onclick = () => ctl.close());
+        const inp = ctl.body.querySelector('#segMkDate');
+        const hint = ctl.body.querySelector('#segMkHint');
+        /* 고른 날이 공휴일 · 휴강일인지, 정규 수업일인지 미리 보여 준다 */
+        const check = () => {
+          const d = inp.value;
+          if (!d) { hint.textContent = ''; return; }
+          const notes = [];
+          if (d < g.from || d > g.to) notes.push(`${g.label}(${D.md2(g.from)}~${D.md2(g.to)}) 안의 날짜를 골라 주세요`);
+          const holName = (typeof Holidays !== 'undefined') ? Holidays.nameOf(d) : '';
+          if (holName && !(p.hold || {})[d]) notes.push(`${D.md2(d)}는 ${holName} — 그날은 수업하지 않습니다`);
+          if ((p.offs || []).some(o => o.date === d)) notes.push(`${D.md2(d)}는 휴강일입니다`);
+          if ((s.makeups || []).some(m => m.date === d)) notes.push(`${D.md2(d)}는 이미 보강일입니다`);
+          if (notes.length) { hint.textContent = notes.join(' · '); hint.className = 'mhint mhint--warn'; return; }
+          hint.className = 'mhint';
+          hint.textContent = (s.dows || []).includes(D.dow(d))
+            ? `${D.md2(d)}(${D.dowName(d)})는 정규 수업일이라 그날 보강 ${s.perDay}차시가 더해집니다`
+            : `${D.md2(d)}(${D.dowName(d)}) 보강 ${s.perDay}차시가 ${g.label} 구간에 들어갑니다`;
+        };
+        inp.addEventListener('change', check);
+        inp.addEventListener('input', check);
+        check();
+
+        ctl.foot.querySelector('#segMkSave').onclick = () => {
+          const date = inp.value;
+          if (!date) { UI.toast('날짜를 선택해 주세요.', 'warn'); return; }
+          if (date < g.from || date > g.to) {
+            UI.toast(`${g.label} 구간(${D.md2(g.from)}~${D.md2(g.to)}) 안의 날짜를 골라 주세요. 다른 날은 위 [보강일 추가]로 넣을 수 있습니다.`, 'warn');
+            return;
+          }
+          if ((p.offs || []).some(o => o.date === date)) { UI.toast('휴강일로 등록된 날짜입니다.', 'warn'); return; }
+          const holName = (typeof Holidays !== 'undefined') ? Holidays.nameOf(date) : '';
+          if (holName && !(p.hold || {})[date]) { UI.toast(`${D.md2(date)}는 ${holName}이라 수업하지 않습니다.`, 'warn'); return; }
+          if (s.makeups.some(m => m.date === date)) { UI.toast('이미 보강일로 등록된 날짜입니다.', 'warn'); return; }
+          s.makeups.push({ id, date });
+          s.makeups.sort((a, b) => a.date.localeCompare(b.date));
+          ctl.close();
+
+          /* 저장 → 다시 계산해서 이 구간이 채워졌는지 바로 알려 준다 */
+          const after = segmentsOf(p, s.goal, build(p, s).sessions);
+          const ag = after.segs[idx] || g;
+          s.calcAt = Date.now();
+          lastAt = s.calcAt;
+          Store.saveCalc();
+          render();
+          UI.toast(ag.ok
+            ? `${g.label} 보강 ${D.md2(date)} 추가 · ${ag.n}차시로 ${ag.range}을 채웠습니다`
+            : `${g.label} 보강 ${D.md2(date)} 추가 · 아직 ${numText(ag.gap)}차시 부족합니다`,
+          ag.ok ? 'ok' : 'warn');
+        };
+      }
+    });
+  }
+
   function openCell(no) {
     const c = currentClass();
     if (!c) return;
@@ -841,6 +973,8 @@ const SessionCalc = (function () {
     const sumBox = $('calcSummary');
     if (sumBox) {
       sumBox.addEventListener('click', e => {
+        const mk = e.target.closest('[data-mkseg]');
+        if (mk) { addSegmentMakeup(Number(mk.dataset.mkseg)); return; }
         const b = e.target.closest('[data-seg]');
         if (b) setSegMode(b.dataset.seg);
       });
@@ -978,6 +1112,8 @@ const SessionCalc = (function () {
     });
 
     $('calcGrid').addEventListener('click', e => {
+      const mk = e.target.closest('[data-mkseg]');
+      if (mk) { addSegmentMakeup(Number(mk.dataset.mkseg)); return; }
       const cell = e.target.closest('[data-cell]');
       if (cell) openCell(cell.dataset.cell);
     });
