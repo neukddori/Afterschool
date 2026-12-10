@@ -638,6 +638,7 @@ const Students = (function () {
         return;
       }
       if (e.target.closest('#btnQuickAdd')) { quickAdd(); return; }
+      if (e.target.closest('#btnSms')) { SmsRegister.open(); return; }
       if (e.target.closest('#btnNextTerm')) { openNextTerm(); return; }
       if (e.target.closest('#btnCopyPrev')) { copyPrev(); return; }
       if (e.target.closest('#btnUpload')) { Excel.pick(); return; }

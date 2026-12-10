@@ -34,7 +34,17 @@ const SessionCalc = (function () {
     return { dows: dows.length ? dows : [5], perDay: 1, goal: 24, makeups: [], ov: {}, ovBase: '', calcAt: 0 };
   }
 
-  function payload() { return Store.calcOf(); }
+  /* p.hold : 이번 분기에 일부러 수업하는 공휴일 { '2026-12-25': true } — 기본은 모두 자동 제외 */
+  function payload() {
+    const p = Store.calcOf();
+    if (!p.hold || typeof p.hold !== 'object' || Array.isArray(p.hold)) p.hold = {};
+    return p;
+  }
+
+  function holdKey(p) {
+    const h = (p && p.hold) || {};
+    return Object.keys(h).filter(k => h[k]).sort().join(',');
+  }
 
   function settingsOf(c) {
     const p = payload();
@@ -60,25 +70,40 @@ const SessionCalc = (function () {
       (s.dows || []).slice().sort((a, b) => a - b).join('-'),
       s.perDay,
       (p.offs || []).map(o => o.date).slice().sort().join(','),
-      (s.makeups || []).map(m => m.date).slice().sort().join(',')
+      (s.makeups || []).map(m => m.date).slice().sort().join(','),
+      'h=' + holdKey(p)
     ].join('|');
+  }
+
+  /* v1.4 이전 서명(공휴일 부분 '|h=' 없음) — 칸에서 직접 바꾼 날짜를 그대로 살린다 */
+  function legacySig(sig) {
+    const t = String(sig || '');
+    return t.indexOf('|h=') < 0 ? t : t.slice(0, t.lastIndexOf('|h='));
   }
 
   function build(p, s) {
     const out = {
-      ok: false, sessions: [], regularDays: 0, dowHits: 0, offHits: 0,
-      makeupDays: 0, outside: 0, sig: ''
+      ok: false, sessions: [], regularDays: 0, dowHits: 0, offHits: 0, holHits: 0,
+      makeupDays: 0, outside: 0, sig: '', holidays: []
     };
     if (!p.start || !p.end || p.end < p.start) return out;
     out.ok = true;
 
     const offSet = new Set((p.offs || []).map(o => o.date).filter(Boolean));
+    /* 법정 공휴일 · 대체공휴일은 자동으로 빠진다 (p.hold 에 있는 날만 수업) */
+    const hol = (typeof Holidays !== 'undefined') ? Holidays : null;
+    const holMap = hol ? hol.mapBetween(p.start, p.end) : {};
+    out.holidays = hol ? hol.between(p.start, p.end) : [];
+    const hold = p.hold || {};
+    const isHoliday = d => !!holMap[d] && !hold[d];
+
     const dowSet = new Set(s.dows);
     const days = [];
     let guard = 0;
     for (let d = p.start; d <= p.end && guard < 1100; d = D.addDays(d, 1), guard++) {
       if (!dowSet.has(D.dow(d))) continue;
       out.dowHits++;
+      if (isHoliday(d)) { out.holHits++; continue; }
       if (offSet.has(d)) { out.offHits++; continue; }
       days.push({ date: d, makeup: false });
     }
@@ -87,7 +112,7 @@ const SessionCalc = (function () {
     (s.makeups || []).forEach(m => {
       if (!m.date) return;
       if (m.date < p.start || m.date > p.end) { out.outside++; return; }
-      if (offSet.has(m.date)) { out.outside++; return; }
+      if (offSet.has(m.date) || isHoliday(m.date)) { out.outside++; return; }
       mks.push({ date: m.date, makeup: true });
     });
     mks.sort((a, b) => a.date.localeCompare(b.date));
@@ -105,7 +130,11 @@ const SessionCalc = (function () {
 
     /* 칸에서 직접 바꾼 날짜(개별 수정) — 계산 조건이 그대로일 때만 얹는다 */
     out.sig = signature(p, s);
-    const ov = (s.ovBase === out.sig && s.ov) ? s.ov : {};
+    let ov = (s.ovBase === out.sig && s.ov) ? s.ov : {};
+    if (!Object.keys(ov).length && s.ov && s.ovBase && legacySig(s.ovBase) === legacySig(out.sig)) {
+      ov = s.ov;
+      s.ovBase = out.sig;   // 예전 서명 → 지금 서명으로 이어 준다
+    }
     out.sessions = base.map(x => {
       const o = ov[x.no];
       if (!o) return { no: x.no, date: x.date, makeup: x.makeup, edited: false };
@@ -197,6 +226,38 @@ const SessionCalc = (function () {
     ).join('') + '<button type="button" class="scchip-add scchip-add--makeup" id="btnAddMakeup">+ 보강일 추가</button>');
   }
 
+  /* 자동 제외 공휴일 칩 — 누르면 그날만 수업(제외 해제) */
+  function paintHolidays(p, built) {
+    const box = $('calcHolidays');
+    if (!box) return;
+    const list = (built && built.ok) ? built.holidays : [];
+    const hold = p.hold || {};
+    const skipped = list.filter(h => !hold[h.date]).length;
+    const held = list.length - skipped;
+
+    const n = $('calcHolidayN');
+    if (n) n.textContent = String(skipped);
+
+    const html = list.length
+      ? list.map(h => {
+        const on = !!hold[h.date];
+        return `<span class="scchip scchip--hol ${on ? 'is-held' : ''}" role="button" tabindex="0" data-hol="${esc(h.date)}"
+          title="${esc(D.md2(h.date))}(${esc(D.dowName(h.date))}) ${esc(h.name)} · ${on ? '이번 분기에 수업합니다 — 누르면 다시 제외' : '자동으로 쉽니다 — 누르면 이날만 수업'}">
+          ${esc(D.md2(h.date))} <b>${esc(h.name)}</b>${on ? '<em>수업</em>' : ''}</span>`;
+      }).join('')
+      : '<span class="scchipnote">수업 기간을 넣으면 국경일 · 대체공휴일이 자동으로 빠집니다</span>';
+    setHtml(box, html);
+
+    const hint = $('calcHolidayHint');
+    if (hint) {
+      hint.textContent = list.length
+        ? (held ? `${held}일은 수업으로 두었습니다 · 칩을 누르면 바뀝니다` : '기간 안 공휴일은 모두 자동으로 쉽니다 · 칩을 누르면 그날만 수업')
+        : '법정 공휴일 · 대체공휴일은 자동으로 차시에서 빠집니다';
+    }
+    const wrap = $('calcHolidayWrap');
+    if (wrap) wrap.hidden = false;
+  }
+
   function paintNote(c, p, s, built) {
     const box = $('calcNote');
     if (!built.ok) {
@@ -208,6 +269,7 @@ const SessionCalc = (function () {
     const dowText = s.dows.map(d => DOW[d]).join('·');
     const bits = [];
     bits.push(`기간 안의 <b>${dowText}요일 ${built.dowHits}일</b>`);
+    if (built.holHits) bits.push(`− 공휴일 <b>${built.holHits}일</b>`);
     if (built.offHits) bits.push(`− 휴강 <b>${built.offHits}일</b>`);
     bits.push(`= 수업 <b>${built.regularDays}일</b> × 1일 ${s.perDay}차시 → <b class="c-indigo">정규 ${st.reg}차시</b>`);
     if (built.makeupDays) bits.push(`+ 보강 <b class="c-coral">${built.makeupDays}일(${st.mk}차시)</b>`);
@@ -297,14 +359,14 @@ const SessionCalc = (function () {
     if (!built.ok) {
       setHtml(grid, UI.emptyState('수업 기간을 먼저 넣어 주세요',
         '분기 공통 시작일·종료일과 수업 요일을 정하면 차시와 날짜가 자동으로 채워집니다.'));
-      $('calcExcluded').textContent = '제외된 날 —';
+      $('calcExcluded').textContent = '공휴일 자동 제외 — · 추가 휴강 없음';
       return;
     }
 
     if (!built.sessions.length) {
       setHtml(grid, UI.emptyState('계산된 차시가 없습니다',
         '수업 요일을 고르고 휴강일을 확인한 뒤 [차시 자동 계산하기]를 눌러 주세요.'));
-      $('calcExcluded').textContent = '제외된 날 —';
+      $('calcExcluded').textContent = '공휴일 자동 제외 — · 추가 휴강 없음';
       return;
     }
 
@@ -340,7 +402,8 @@ const SessionCalc = (function () {
     const offText = (p.offs || []).length
       ? (p.offs || []).map(o => `<b>${esc(D.md2(o.date))}</b> ${esc(o.label || '휴강')}`).join(' · ')
       : '없음';
-    $('calcExcluded').innerHTML = `제외된 날 · ${offText}`;
+    const holN = built.holidays.filter(h => !(p.hold || {})[h.date]).length;
+    $('calcExcluded').innerHTML = `공휴일 자동 제외 <b>${holN}일</b> · 추가 휴강 ${offText}`;
   }
 
   /* ------------------------------------------------------------
@@ -348,7 +411,7 @@ const SessionCalc = (function () {
      ------------------------------------------------------------ */
   function emptyAll() {
     $('calcClass').innerHTML = '';
-    ['calcGrid', 'calcSummary', 'calcNote', 'calcOffs', 'calcMakeups'].forEach(id => {
+    ['calcGrid', 'calcSummary', 'calcNote', 'calcOffs', 'calcMakeups', 'calcHolidays'].forEach(id => {
       const el = $(id);
       if (el) { el.innerHTML = ''; delete el.dataset.sig; }
     });
@@ -356,7 +419,7 @@ const SessionCalc = (function () {
     $('calcSub').textContent = '과정 없음';
     $('calcNote').innerHTML = '<span>과정(반)을 먼저 만들어 주세요.</span>';
     $('calcSummary').hidden = true;
-    $('calcExcluded').textContent = '제외된 날 —';
+    $('calcExcluded').textContent = '공휴일 자동 제외 — · 추가 휴강 없음';
   }
 
   function render() {
@@ -383,6 +446,7 @@ const SessionCalc = (function () {
 
     paintControls(c, p, s);
     paintChips(p, s);
+    paintHolidays(p, built);
     paintNote(c, p, s, built);
     paintSummary(s, built);
     paintGrid(c, s, built, p);
@@ -475,7 +539,7 @@ const SessionCalc = (function () {
           <label class="mfld"><span>날짜</span><input class="field" type="date" id="offDate" value="${esc(pickBoostrapDate())}"></label>
           <label class="mfld" style="flex:1.4 1 0"><span>이름 (선택)</span><input class="field" type="text" id="offLabel" maxlength="20" placeholder="예: 추석연휴 · 재량휴업"></label>
         </div>
-        <p class="mhint">이 날은 차시 계산에서 빠지고, 아래 차시표의 &lsquo;제외된 날&rsquo;에 표시됩니다.</p>
+        <p class="mhint">공휴일은 저절로 빠지니, 개교기념일 &middot; 재량휴업일 &middot; 현장체험학습처럼 <b>학교가 따로 쉬는 날</b>만 여기에 넣으시면 됩니다.</p>
       </div>`,
       footer: `<span class="spacer"></span><button class="btn btn--ghost" data-close="1">취소</button><button class="btn btn--primary" id="offSave">추가</button>`,
       onMount(ctl) {
@@ -485,6 +549,11 @@ const SessionCalc = (function () {
           if (!date) { UI.toast('날짜를 선택해 주세요.', 'warn'); return; }
           if ((p.offs || []).some(o => o.date === date)) {
             UI.toast('이미 휴강일로 등록된 날짜입니다.', 'warn');
+            return;
+          }
+          const holName = (typeof Holidays !== 'undefined') ? Holidays.nameOf(date) : '';
+          if (holName && !(p.hold || {})[date]) {
+            UI.toast(`${D.md2(date)}는 ${holName}이라 이미 자동으로 쉽니다.`, 'warn');
             return;
           }
           p.offs.push({ id, date, label });
@@ -698,6 +767,36 @@ const SessionCalc = (function () {
       }
       if (e.target.closest('#btnAddOff')) addOff();
     });
+
+    /* 공휴일 칩 → 이번 분기에 그날만 수업 / 다시 제외 */
+    const holBox = $('calcHolidays');
+    if (holBox) {
+      const toggle = date => {
+        if (!date) return;
+        const p = payload();
+        const name = ((typeof Holidays !== 'undefined') ? Holidays.nameOf(date) : '') || '공휴일';
+        if (p.hold[date]) {
+          delete p.hold[date];
+          save();
+          UI.toast(`${D.md2(date)} ${name} — 다시 쉽니다.`, 'ok');
+        } else {
+          p.hold[date] = true;
+          save();
+          UI.toast(`${D.md2(date)} ${name} — 이번 분기에만 수업합니다.`, 'ok');
+        }
+      };
+      holBox.addEventListener('click', e => {
+        const chip = e.target.closest('[data-hol]');
+        if (chip) toggle(chip.dataset.hol);
+      });
+      holBox.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const chip = e.target.closest('[data-hol]');
+        if (!chip) return;
+        e.preventDefault();
+        toggle(chip.dataset.hol);
+      });
+    }
 
     $('calcMakeups').addEventListener('click', e => {
       const del = e.target.closest('[data-mk-del]');

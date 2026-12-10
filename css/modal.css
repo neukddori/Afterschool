@@ -474,3 +474,97 @@
 }
 
 .modal--stack { z-index: 85; }
+
+/* ============================================================
+   v1.5 — 문자 붙여넣기 등록
+   ============================================================ */
+.smsform { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+
+.smsin { display: flex; flex-direction: column; gap: 6px; }
+.smsin__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.smsin__top b { font-size: 12px; font-weight: 700; color: var(--ink); }
+.smsin .smstext { min-height: 128px; font-size: 12.5px; line-height: 1.62; }
+
+.smsout { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.smsout__head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.smsout__head b { font-size: 12px; font-weight: 700; color: var(--ink); }
+.smsout__n {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--indigo);
+  background: var(--indigo-soft);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+.smsout__hint { font-size: 10px; font-weight: 500; color: var(--ink-4); }
+
+.smsrows { display: flex; flex-direction: column; gap: 5px; max-height: 290px; overflow: auto; }
+
+.smsrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+.smsrow.is-dup { background: #fff8ec; border-color: #f0dcb2; }
+.smsrow input[type="checkbox"] { width: 15px; height: 15px; flex: 0 0 auto; accent-color: var(--indigo); }
+.smsrow .field { height: 30px; font-size: 11.5px; border-radius: 7px; }
+.smsrow__name { width: 88px; flex: 0 0 auto; font-weight: 600; }
+.smsrow__cls { width: 112px; flex: 0 0 auto; }
+.smsrow__num { display: flex; gap: 3px; flex: 0 0 auto; }
+.smsrow__num .field { width: 42px; padding: 0 4px; text-align: center; }
+.smsrow__tel { width: 126px; flex: 0 0 auto; }
+.smsrow__place { width: 92px; flex: 0 0 auto; }
+.smsrow__flags { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+.smsrow__x {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--ink-4);
+  font-size: 15px;
+  line-height: 1;
+}
+.smsrow__x:hover { background: rgba(0, 0, 0, .06); color: var(--coral); }
+
+.smsbadge {
+  font-size: 9.5px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+.smsbadge--dup { color: #a8691a; background: #fdf0d5; }
+.smsbadge--guess { color: var(--indigo); background: var(--indigo-soft); }
+.smsbadge--retake { color: var(--ink-3); background: var(--surface-3); }
+.smsbadge--warn { color: var(--coral); background: var(--coral-soft); }
+
+.smsempty {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 18px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--line-strong);
+  background: var(--surface-2);
+  text-align: center;
+}
+.smsempty b { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.smsempty span { font-size: 11px; font-weight: 500; color: var(--ink-4); line-height: 1.5; }
+
+@media (max-width: 560px) {
+  .smsrow { gap: 4px; }
+  .smsrow .field { height: 34px; font-size: 12.5px; }
+  .smsrow__name { width: calc(50% - 24px); }
+  .smsrow__cls { width: calc(50% - 24px); }
+  .smsrow__num { width: 100%; }
+  .smsrow__num .field { flex: 1 1 0; width: auto; }
+  .smsrow__tel, .smsrow__place { width: calc(50% - 4px); }
+  .smsout__hint { display: none; }
+}
