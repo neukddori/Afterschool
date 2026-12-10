@@ -820,7 +820,7 @@ const SessionCalc = (function () {
           <input class="field" type="date" id="segMkDate" min="${esc(g.from)}" max="${esc(g.to)}" value="${esc(segmentFreeDate(g, p, s))}">
         </label>
         <p class="mhint">${g.ok ? '이 구간은 이미 기준을 채웠습니다 — 보강을 더 넣으면 차시가 늘어납니다.'
-          : `<b>${numText(g.gap)}차시 부족</b> — 1일 ${s.perDay}차시라 <b>${need}일</b> 넣으면 ${esc(g.range)}을 채웁니다. 저장하면 이 구간 보강 차시로 들어가고 차시 번호 · 날짜가 다시 계산됩니다.`}</p>
+          : `<b>${numText(g.gap)}차시 부족</b> — 1일 ${s.perDay}차시라 <b>${need}일</b> 넣으면 ${esc(g.range)}를 채웁니다. 저장하면 이 구간 보강 차시로 들어가고 차시 번호 · 날짜가 다시 계산됩니다.`}</p>
         <p class="mhint" id="segMkHint"></p>
       </div>`,
       footer: `<span class="spacer"></span><button class="btn btn--ghost" data-close="1">취소</button><button class="btn btn--primary" id="segMkSave">보강 추가</button>`,
@@ -871,7 +871,7 @@ const SessionCalc = (function () {
           Store.saveCalc();
           render();
           UI.toast(ag.ok
-            ? `${g.label} 보강 ${D.md2(date)} 추가 · ${ag.n}차시로 ${ag.range}을 채웠습니다`
+            ? `${g.label} 보강 ${D.md2(date)} 추가 · ${ag.range}를 ${ag.n}차시로 채웠습니다`
             : `${g.label} 보강 ${D.md2(date)} 추가 · 아직 ${numText(ag.gap)}차시 부족합니다`,
           ag.ok ? 'ok' : 'warn');
         };
